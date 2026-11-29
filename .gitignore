@@ -1,45 +1,246 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.build/
-.buildlog/
-.history
-.svn/
-.swiftpm/
-migrate_working_dir/
+# ============================================================
+# FLUTTER / DART
+# ============================================================
 
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# Dart and Flutter generated files
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
+.packages
 .pub-cache/
 .pub/
 /build/
-/coverage/
+**/doc/api/
+**/ios/Flutter/.last_build_id
 
-# Symbolication related
+# Generated files
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+*.config.dart
+
+# Flutter build outputs
+.flutter-deriver/
+.flutter-plugins-dependencies
+
+# Coverage and test reports
+coverage/
+test/.test_coverage.dart
+
+# Symbolication and obfuscation
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+
+# ============================================================
+# ENVIRONMENT VARIABLES / SECRETS
+# ============================================================
+
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Secrets and credentials directories
+secrets/
+credentials/
+private/
+
+# Local configuration
+local.properties
+*.local
+
+
+# ============================================================
+# FIREBASE / GOOGLE CLOUD
+# ============================================================
+
+# Firebase Admin SDK credentials
+service-account.json
+serviceAccountKey.json
+service-account-key.json
+firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
+
+# Google Cloud credentials
+application_default_credentials.json
+gcloud-credentials.json
+
+# Firebase private configuration
+firebase-debug.log
+firebase-debug.*.log
+
+# IMPORTANT:
+# Keep these client configuration files tracked:
+# lib/firebase_options.dart
+# android/app/google-services.json
+# ios/Runner/GoogleService-Info.plist
+
+
+# ============================================================
+# ANDROID
+# ============================================================
+
+# Gradle generated files
+.gradle/
+**/gradle-app.setting
+**/gradle-wrapper.jar
+**/build/
+
+# Android local configuration
+local.properties
+
+# Android build outputs
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android signing credentials
+*.jks
+*.keystore
+
+# Signing configuration
+key.properties
+key.properties.*
+!key.properties.example
+
+# Android Studio generated files
+captures/
+.externalNativeBuild/
+.cxx/
+
+
+# ============================================================
+# IOS / XCODE
+# ============================================================
+
+# Xcode generated files
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+
+# Xcode build files
+DerivedData/
+*.xcuserstate
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Xcode workspace user data
+**/xcuserdata/
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+
+# CocoaPods
+**/Pods/
+**/.symlinks/
+**/Flutter/ephemeral/
+
+# iOS signing and provisioning
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.cer
+
+# Keep GoogleService-Info.plist tracked.
+# It contains client configuration, not an Admin SDK secret.
+
+
+# ============================================================
+# MACOS
+# ============================================================
+
+macos/Flutter/GeneratedPluginRegistrant.swift
+macos/Flutter/ephemeral/
+
+
+# ============================================================
+# WINDOWS / LINUX
+# ============================================================
+
+windows/flutter/generated_plugin_registrant.cc
+windows/flutter/generated_plugins.cmake
+windows/flutter/ephemeral/
+
+linux/flutter/generated_plugin_registrant.cc
+linux/flutter/generated_plugins.cmake
+linux/flutter/ephemeral/
+
+
+# ============================================================
+# EDITORS / IDE
+# ============================================================
+
+# IntelliJ / Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VS Code
+# Uncomment if you want to ignore all VS Code settings.
+# .vscode/
+
+# Uncomment to ignore only workspace-specific settings.
+# .vscode/settings.json
+
+
+# ============================================================
+# OPERATING SYSTEM
+# ============================================================
+
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+._*
+
+
+# ============================================================
+# LOGS / TEMPORARY FILES
+# ============================================================
+
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+*.orig
+*.rej
+
+
+# ============================================================
+# CERTIFICATES / PRIVATE KEYS
+# ============================================================
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+
+# SSH private keys
+id_rsa
+id_ed25519
+id_ecdsa
+
+# ============================================================
+# MISCELLANEOUS
+# ============================================================
+
+.atom/
+.build/
+.buildlog/
+.history/
+.svn/
+.swiftpm/
+migrate_working_dir/
