@@ -1,0 +1,10 @@
+abstract class AppRoutes {
+  static const splash = '/';
+  static const intro = '/intro';
+  static const login = '/login';
+  static const register = '/register';
+  static const forgotPassword = '/forgot-password';
+  static const emailVerification = '/email-verification';
+  static const onboarding = '/onboarding';
+  static const dashboard = '/dashboard';
+}

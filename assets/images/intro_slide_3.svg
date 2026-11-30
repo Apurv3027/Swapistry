@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" fill="none">
+  <!-- Soft organic backdrop -->
+  <path d="M40 132C30 96 58 54 108 44C152 36 208 54 220 98C232 142 198 180 136 180C82 180 50 166 40 132Z" fill="#E0E1DD"/>
+  <!-- Globe / network ring -->
+  <circle cx="130" cy="108" r="52" fill="#FFFFFF" stroke="#778DA9" stroke-width="2.5"/>
+  <ellipse cx="130" cy="108" rx="24" ry="52" stroke="#778DA9" stroke-width="2"/>
+  <path d="M80 108H180" stroke="#778DA9" stroke-width="2"/>
+  <path d="M88 86H172" stroke="#E0E1DD" stroke-width="2"/>
+  <path d="M88 130H172" stroke="#E0E1DD" stroke-width="2"/>
+
+  <!-- Two connected peer nodes -->
+  <circle cx="72" cy="84" r="18" fill="#1B263B"/>
+  <circle cx="72" cy="80" r="5" fill="#FFFFFF"/>
+  <path d="M62 93C64 88 80 88 82 93" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+
+  <circle cx="188" cy="134" r="18" fill="#415A77"/>
+  <circle cx="188" cy="130" r="5" fill="#FFFFFF"/>
+  <path d="M178 143C180 138 196 138 198 143" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Sparkle / star -->
+  <path d="M188 46L191 54L199 57L191 60L188 68L185 60L177 57L185 54L188 46Z" fill="#0D1B2A"/>
+</svg>

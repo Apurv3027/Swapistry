@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" fill="none">
+  <!-- Soft organic backdrop -->
+  <path d="M44 134C32 104 54 68 88 64C108 62 120 34 152 30C190 25 224 58 222 104C220 148 188 176 144 178C96 180 56 164 44 134Z" fill="#E0E1DD"/>
+  <!-- Floating dark cloud -->
+  <path d="M56 54C49 54 44 49 44 42C44 36 48 31 54 30C57 22 65 16 74 16C86 16 95 25 96 36C101 37 105 41 105 46C105 51 100 54 94 54H56Z" fill="#1B263B"/>
+  <!-- Circle badge with cloud -->
+  <circle cx="170" cy="64" r="24" fill="#778DA9"/>
+  <path d="M156 71C152 71 150 68 150 65C150 62 152 59 156 59C158 54 162 51 168 51C174 51 179 56 180 61C183 62 185 64 185 67C185 69 183 71 180 71H156Z" fill="#FFFFFF"/>
+  <!-- Checklist lines -->
+  <rect x="132" y="100" width="14" height="14" rx="3.5" fill="#1B263B"/>
+  <path d="M135.5 107L138 109.5L142.5 104.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="152" y="102" width="38" height="4" rx="2" fill="#0D1B2A"/>
+  <rect x="152" y="109" width="26" height="3" rx="1.5" fill="#778DA9"/>
+
+  <rect x="132" y="122" width="14" height="14" rx="3.5" fill="#778DA9"/>
+  <rect x="152" y="124" width="36" height="4" rx="2" fill="#415A77"/>
+  <rect x="152" y="131" width="24" height="3" rx="1.5" fill="#778DA9"/>
+
+  <rect x="132" y="144" width="14" height="14" rx="3.5" fill="#778DA9"/>
+  <rect x="152" y="146" width="32" height="4" rx="2" fill="#415A77"/>
+  <rect x="152" y="153" width="20" height="3" rx="1.5" fill="#778DA9"/>
+
+  <!-- Raised waving arm -->
+  <path d="M116 144C144 140 176 130 190 100L205 106C190 144 156 164 120 166Z" fill="#1B263B"/>
+  <!-- Waving hand -->
+  <path d="M190 100C188 94 190 82 193 82C195 82 195 90 196 93C197 86 199 78 201 79C203 79 202 89 202 93C204 86 207 80 209 81C211 82 208 91 207 95C210 90 214 86 215 88C217 90 211 99 206 106L190 100Z" fill="#E0E1DD" stroke="#0D1B2A" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Person torso -->
+  <path d="M40 178C44 146 66 134 90 134C114 134 132 146 136 178H40Z" fill="#1B263B"/>
+  <!-- Neck -->
+  <rect x="82" y="116" width="16" height="22" rx="8" fill="#E0E1DD" stroke="#0D1B2A" stroke-width="2.2"/>
+  <!-- Face -->
+  <circle cx="90" cy="100" r="20" fill="#E0E1DD" stroke="#0D1B2A" stroke-width="2.2"/>
+  <!-- Hair -->
+  <path d="M68 96C66 80 80 68 96 71C106 73 114 78 112 86C110 92 100 90 92 91C84 92 78 96 75 102C71 102 68 100 68 96Z" fill="#0D1B2A"/>
+  <!-- Eyes & smile -->
+  <circle cx="85" cy="99" r="2" fill="#0D1B2A"/>
+  <circle cx="97" cy="99" r="2" fill="#0D1B2A"/>
+  <path d="M87 107C90 110 94 110 97 107" stroke="#0D1B2A" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Foreground subtle wave -->
+  <path d="M126 178C140 162 162 162 174 170C186 154 210 156 218 178H126Z" fill="#778DA9" opacity="0.6"/>
+</svg>
