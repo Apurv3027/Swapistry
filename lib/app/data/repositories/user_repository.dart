@@ -34,6 +34,25 @@ class UserRepository {
     return UserModel.fromMap(snapshot.data()!);
   }
 
+  Stream<UserModel?> watchUser(String uid) {
+    return _users.doc(uid).snapshots().map((snapshot) {
+      if (!snapshot.exists || snapshot.data() == null) {
+        return null;
+      }
+      return UserModel.fromMap(snapshot.data()!);
+    });
+  }
+
+  Future<void> updateStatistics(
+    String uid,
+    ProfileStatistics statistics,
+  ) async {
+    await _users.doc(uid).update({
+      'statistics': statistics.toMap(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> updateUser(String uid, Map<String, dynamic> data) async {
     await _users.doc(uid).update({
       ...data,

@@ -9,10 +9,7 @@ abstract final class UserRoles {
   static const List<String> validRoles = [teacher, learner];
   static const List<String> validActiveModes = [both, teacher, learner];
 
-  static String normalizeActiveRole(
-    String? activeRole,
-    List<String> roles,
-  ) {
+  static String normalizeActiveRole(String? activeRole, List<String> roles) {
     if (roles.contains(teacher) && roles.contains(learner)) {
       return validActiveModes.contains(activeRole) ? activeRole! : both;
     }
@@ -28,6 +25,105 @@ abstract final class UserRoles {
     if (hasTeacher) return 'Teacher';
     if (hasLearner) return 'Learner';
     return 'Teacher + Learner';
+  }
+}
+
+class ProfileStatistics {
+  const ProfileStatistics({
+    this.totalSessionsCompleted = 0,
+    this.totalHoursTaught = 0.0,
+    this.totalHoursLearned = 0.0,
+    this.creditsEarned = 0,
+    this.creditsSpent = 0,
+    this.averageRating = 0.0,
+    this.ratingCount = 0,
+  });
+
+  final int totalSessionsCompleted;
+  final double totalHoursTaught;
+  final double totalHoursLearned;
+  final int creditsEarned;
+  final int creditsSpent;
+  final double averageRating;
+  final int ratingCount;
+
+  String get formattedHoursTaught => formatHours(totalHoursTaught);
+  String get formattedHoursLearned => formatHours(totalHoursLearned);
+  String get formattedRating => averageRating.toStringAsFixed(1);
+
+  static String formatHours(double hours) {
+    final safe = hours < 0 ? 0.0 : hours;
+    if (safe == safe.roundToDouble()) {
+      return '${safe.toInt()}h';
+    }
+    return '${safe.toStringAsFixed(1)}h';
+  }
+
+  ProfileStatistics copyWith({
+    int? totalSessionsCompleted,
+    double? totalHoursTaught,
+    double? totalHoursLearned,
+    int? creditsEarned,
+    int? creditsSpent,
+    double? averageRating,
+    int? ratingCount,
+  }) {
+    return ProfileStatistics(
+      totalSessionsCompleted:
+          totalSessionsCompleted ?? this.totalSessionsCompleted,
+      totalHoursTaught: totalHoursTaught ?? this.totalHoursTaught,
+      totalHoursLearned: totalHoursLearned ?? this.totalHoursLearned,
+      creditsEarned: creditsEarned ?? this.creditsEarned,
+      creditsSpent: creditsSpent ?? this.creditsSpent,
+      averageRating: averageRating ?? this.averageRating,
+      ratingCount: ratingCount ?? this.ratingCount,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'totalSessionsCompleted': totalSessionsCompleted,
+      'totalHoursTaught': totalHoursTaught,
+      'totalHoursLearned': totalHoursLearned,
+      'creditsEarned': creditsEarned,
+      'creditsSpent': creditsSpent,
+      'averageRating': averageRating,
+      'ratingCount': ratingCount,
+    };
+  }
+
+  factory ProfileStatistics.fromMap(Map<String, dynamic>? map) {
+    if (map == null) return const ProfileStatistics();
+
+    return ProfileStatistics(
+      totalSessionsCompleted: _asInt(map['totalSessionsCompleted']),
+      totalHoursTaught: _asDouble(map['totalHoursTaught']),
+      totalHoursLearned: _asDouble(map['totalHoursLearned']),
+      creditsEarned: _asInt(map['creditsEarned']),
+      creditsSpent: _asInt(map['creditsSpent']),
+      averageRating: _asDouble(map['averageRating']).clamp(0.0, 5.0),
+      ratingCount: _asInt(map['ratingCount']),
+    );
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is int) return value < 0 ? 0 : value;
+    if (value is num) return value < 0 ? 0 : value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value) ?? 0;
+      return parsed < 0 ? 0 : parsed;
+    }
+    return 0;
+  }
+
+  static double _asDouble(dynamic value) {
+    if (value is double) return value < 0 ? 0.0 : value;
+    if (value is num) return value < 0 ? 0.0 : value.toDouble();
+    if (value is String) {
+      final parsed = double.tryParse(value) ?? 0.0;
+      return parsed < 0 ? 0.0 : parsed;
+    }
+    return 0.0;
   }
 }
 
@@ -52,6 +148,7 @@ class UserModel {
   final List<Map<String, dynamic>> learningSkills;
 
   final int credits;
+  final ProfileStatistics statistics;
   final String accountStatus;
 
   final bool isOnboardingCompleted;
@@ -75,6 +172,7 @@ class UserModel {
     this.teachingSkills = const [],
     this.learningSkills = const [],
     this.credits = 100,
+    this.statistics = const ProfileStatistics(),
     this.accountStatus = 'active',
     this.isOnboardingCompleted = false,
     this.profileCompletionPercentage = 0,
@@ -86,6 +184,37 @@ class UserModel {
   bool get isLearner => roles.contains(UserRoles.learner);
   bool get isDualRole => isTeacher && isLearner;
   String get roleLabel => UserRoles.labelForRoles(roles);
+
+  String get city => (location['city'] as String? ?? '').trim();
+  String get country => (location['country'] as String? ?? '').trim();
+  String get countryCode => (location['countryCode'] as String? ?? '').trim();
+  String get locationDisplay =>
+      [city, country].where((part) => part.isNotEmpty).join(', ');
+
+  static Map<String, dynamic> buildLocationMap({
+    required String city,
+    required String country,
+    String countryCode = '',
+    double? latitude,
+    double? longitude,
+  }) {
+    final trimmedCity = city.trim();
+    final trimmedCountry = country.trim();
+    final trimmedCode = countryCode.trim().toUpperCase();
+
+    return <String, dynamic>{
+      'city': trimmedCity,
+      'country': trimmedCountry,
+      if (trimmedCity.isNotEmpty) 'cityNormalized': trimmedCity.toLowerCase(),
+      if (trimmedCountry.isNotEmpty)
+        'countryNormalized': trimmedCountry.toLowerCase(),
+      if (trimmedCode.isNotEmpty) 'countryCode': trimmedCode,
+      if (latitude != null && longitude != null) ...{
+        'latitude': latitude,
+        'longitude': longitude,
+      },
+    };
+  }
 
   UserModel copyWith({
     String? fullName,
@@ -99,6 +228,7 @@ class UserModel {
     List<Map<String, dynamic>>? teachingSkills,
     List<Map<String, dynamic>>? learningSkills,
     int? credits,
+    ProfileStatistics? statistics,
     String? accountStatus,
     bool? isOnboardingCompleted,
     int? profileCompletionPercentage,
@@ -122,6 +252,7 @@ class UserModel {
       teachingSkills: teachingSkills ?? this.teachingSkills,
       learningSkills: learningSkills ?? this.learningSkills,
       credits: credits ?? this.credits,
+      statistics: statistics ?? this.statistics,
       accountStatus: accountStatus ?? this.accountStatus,
       isOnboardingCompleted:
           isOnboardingCompleted ?? this.isOnboardingCompleted,
@@ -148,6 +279,7 @@ class UserModel {
       'teachingSkills': teachingSkills,
       'learningSkills': learningSkills,
       'credits': credits,
+      'statistics': statistics.toMap(),
       'accountStatus': accountStatus,
       'isOnboardingCompleted': isOnboardingCompleted,
       'profileCompletionPercentage': profileCompletionPercentage,
@@ -172,6 +304,26 @@ class UserModel {
       parsedRoles,
     );
 
+    final rawStats = map['statistics'];
+    final statsMap = rawStats is Map
+        ? Map<String, dynamic>.from(rawStats)
+        : <String, dynamic>{
+            if (map.containsKey('totalSessionsCompleted'))
+              'totalSessionsCompleted': map['totalSessionsCompleted'],
+            if (map.containsKey('totalHoursTaught'))
+              'totalHoursTaught': map['totalHoursTaught'],
+            if (map.containsKey('totalHoursLearned'))
+              'totalHoursLearned': map['totalHoursLearned'],
+            if (map.containsKey('creditsEarned'))
+              'creditsEarned': map['creditsEarned'],
+            if (map.containsKey('creditsSpent'))
+              'creditsSpent': map['creditsSpent'],
+            if (map.containsKey('averageRating'))
+              'averageRating': map['averageRating'],
+            if (map.containsKey('ratingCount'))
+              'ratingCount': map['ratingCount'],
+          };
+
     return UserModel(
       uid: map['uid'] ?? '',
       fullName: map['fullName'] ?? '',
@@ -195,6 +347,7 @@ class UserModel {
         ),
       ),
       credits: map['credits'] ?? 100,
+      statistics: ProfileStatistics.fromMap(statsMap),
       accountStatus: map['accountStatus'] ?? 'active',
       isOnboardingCompleted: map['isOnboardingCompleted'] ?? false,
       profileCompletionPercentage: map['profileCompletionPercentage'] ?? 0,

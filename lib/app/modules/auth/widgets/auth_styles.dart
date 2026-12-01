@@ -3,24 +3,25 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 
 abstract final class AuthColors {
-  static const Color charcoal = AppColors.oxfordBlue;
-  static const Color labelDark = AppColors.midnight;
-  static const Color hintGrey = AppColors.slateBlue;
-  static const Color subtitleGrey = AppColors.steelBlue;
-  static const Color dividerGrey = AppColors.alabaster;
+  static const Color charcoal = AppColors.royalPlum;
+  static const Color secondaryButton = AppColors.mutedPlum;
+  static const Color labelDark = AppColors.darkPlum;
+  static const Color hintGrey = AppColors.mutedGrey;
+  static const Color subtitleGrey = AppColors.mutedGrey;
+  static const Color dividerGrey = AppColors.warmBeige;
   static const Color errorRed = AppColors.error;
 }
 
 abstract final class AuthTextStyles {
   static const TextStyle welcome = TextStyle(
-    color: AppColors.alabaster,
+    color: AppColors.paleLavender,
     fontSize: 13.5,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.2,
   );
 
   static const TextStyle headerTitle = TextStyle(
-    color: Colors.white,
+    color: AppColors.pureWhite,
     fontSize: 29,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
@@ -45,7 +46,7 @@ abstract final class AuthTextStyles {
   );
 
   static const TextStyle primaryButton = TextStyle(
-    color: Colors.white,
+    color: AppColors.pureWhite,
     fontSize: 14,
     fontWeight: FontWeight.w600,
   );

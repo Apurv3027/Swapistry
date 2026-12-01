@@ -68,13 +68,16 @@ class EmailVerificationView extends GetView<AuthController> {
           Obx(
             () => SizedBox(
               height: 48,
-              child: OutlinedButton(
+              child: ElevatedButton(
                 onPressed: controller.isLoading.value
                     ? null
                     : controller.resendVerificationEmail,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AuthColors.charcoal,
-                  side: const BorderSide(color: AuthColors.dividerGrey),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AuthColors.secondaryButton,
+                  disabledBackgroundColor:
+                      AuthColors.secondaryButton.withValues(alpha: 0.6),
+                  foregroundColor: AppColors.pureWhite,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),

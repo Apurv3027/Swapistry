@@ -22,14 +22,15 @@ class SkillPillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visual = SkillCatalog.visualFor(label);
-    final backgroundColor = selected ? AppColors.midnight : Colors.white;
-    final textColor = selected ? Colors.white : AppColors.midnight;
+    final backgroundColor =
+        selected ? AppColors.paleLavender : AppColors.pureWhite;
+    const textColor = AppColors.darkPlum;
 
     return Material(
       color: backgroundColor,
       borderRadius: BorderRadius.circular(28),
-      elevation: selected ? 4 : 2,
-      shadowColor: Colors.black.withValues(alpha: 0.14),
+      elevation: selected ? 2 : 1,
+      shadowColor: AppColors.darkPlum.withValues(alpha: 0.08),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(28),
@@ -37,12 +38,10 @@ class SkillPillChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
-            border: selected
-                ? Border.all(
-                    color: AppColors.alabaster.withValues(alpha: 0.7),
-                    width: 1.4,
-                  )
-                : null,
+            border: Border.all(
+              color: selected ? AppColors.royalPlum : AppColors.warmBeige,
+              width: selected ? 1.4 : 1.1,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -50,7 +49,7 @@ class SkillPillChip extends StatelessWidget {
               Icon(
                 visual.icon,
                 size: 18,
-                color: selected ? AppColors.alabaster : visual.color,
+                color: selected ? AppColors.royalPlum : visual.color,
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -60,7 +59,7 @@ class SkillPillChip extends StatelessWidget {
                       : label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: textColor,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -75,8 +74,8 @@ class SkillPillChip extends StatelessWidget {
                     Icons.close_rounded,
                     size: 16,
                     color: selected
-                        ? AppColors.alabaster
-                        : AppColors.slateBlue,
+                        ? AppColors.royalPlum
+                        : AppColors.mutedGrey,
                   ),
                 ),
               ] else if (selected) ...[
@@ -84,7 +83,7 @@ class SkillPillChip extends StatelessWidget {
                 const Icon(
                   Icons.check_circle_rounded,
                   size: 16,
-                  color: AppColors.alabaster,
+                  color: AppColors.royalPlum,
                 ),
               ],
             ],

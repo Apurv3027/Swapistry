@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
+import '../../../core/theme/app_snackbar.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/user_repository.dart';
@@ -12,10 +15,41 @@ class DashboardController extends GetxController {
   final isLoading = true.obs;
   final userProfile = Rxn<UserModel>();
 
+  StreamSubscription<UserModel?>? _profileSubscription;
+
   @override
   void onInit() {
     super.onInit();
-    loadProfile();
+    _subscribeToProfile();
+  }
+
+  @override
+  void onClose() {
+    _profileSubscription?.cancel();
+    super.onClose();
+  }
+
+  void _subscribeToProfile() {
+    final user = _authRepository.currentUser;
+    if (user == null) {
+      Get.offAllNamed(AppRoutes.login);
+      return;
+    }
+
+    isLoading.value = true;
+    _profileSubscription?.cancel();
+    _profileSubscription = _userRepository.watchUser(user.uid).listen(
+      (profile) {
+        userProfile.value = profile;
+        isLoading.value = false;
+      },
+      onError: (_) {
+        isLoading.value = false;
+        if (userProfile.value == null) {
+          AppSnackbar.error('Error', 'Unable to load profile.');
+        }
+      },
+    );
   }
 
   Future<void> loadProfile() async {
@@ -26,20 +60,22 @@ class DashboardController extends GetxController {
     }
 
     try {
-      isLoading.value = true;
+      if (userProfile.value == null) {
+        isLoading.value = true;
+      }
       userProfile.value = await _userRepository.getUser(user.uid);
+      if (_profileSubscription == null) {
+        _subscribeToProfile();
+      }
     } catch (_) {
-      Get.snackbar(
-        'Error',
-        'Unable to load profile.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      AppSnackbar.error('Error', 'Unable to load profile.');
     } finally {
       isLoading.value = false;
     }
   }
 
   Future<void> logout() async {
+    await _profileSubscription?.cancel();
     await _authRepository.logout();
     Get.offAllNamed(AppRoutes.login);
   }

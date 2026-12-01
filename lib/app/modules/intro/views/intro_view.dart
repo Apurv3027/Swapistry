@@ -30,7 +30,7 @@ class IntroView extends GetView<IntroController> {
                   child: TextButton(
                     onPressed: controller.finishIntro,
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.oxfordBlue,
+                      foregroundColor: AppColors.mutedPlum,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 6,
@@ -64,7 +64,7 @@ class IntroView extends GetView<IntroController> {
                             slide.title,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              color: AppColors.midnight,
+                              color: AppColors.darkPlum,
                               fontSize: 32,
                               fontWeight: FontWeight.w800,
                               height: 1.16,
@@ -76,7 +76,7 @@ class IntroView extends GetView<IntroController> {
                             slide.subtitle,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              color: AppColors.steelBlue,
+                              color: AppColors.mutedGrey,
                               fontSize: 15,
                               height: 1.45,
                             ),
@@ -96,13 +96,13 @@ class IntroView extends GetView<IntroController> {
                         return AnimatedContainer(
                           duration: const Duration(milliseconds: 220),
                           margin: const EdgeInsets.symmetric(horizontal: 5),
-                          width: 9,
+                          width: isActive ? 18 : 9,
                           height: 9,
                           decoration: BoxDecoration(
                             color: isActive
-                                ? AppColors.oxfordBlue
-                                : AppColors.alabaster,
-                            shape: BoxShape.circle,
+                                ? AppColors.royalPlum
+                                : AppColors.warmBeige,
+                            borderRadius: BorderRadius.circular(5),
                           ),
                         );
                       },
@@ -117,8 +117,8 @@ class IntroView extends GetView<IntroController> {
                     child: ElevatedButton(
                       onPressed: controller.onPrimaryPressed,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.oxfordBlue,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.royalPlum,
+                        foregroundColor: AppColors.pureWhite,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30),

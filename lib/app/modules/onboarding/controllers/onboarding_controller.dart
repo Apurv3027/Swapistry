@@ -1,24 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_snackbar.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/user_repository.dart';
 import '../../../data/services/cloudinary_service.dart';
 import '../../../data/services/local_storage_service.dart';
+import '../../../data/services/location_service.dart';
 import '../../../routes/app_routes.dart';
 
 class OnboardingController extends GetxController {
   final AuthRepository _authRepository = Get.find<AuthRepository>();
   final UserRepository _userRepository = Get.find<UserRepository>();
   final CloudinaryService _cloudinaryService = Get.find<CloudinaryService>();
+  final LocationService _locationService = Get.isRegistered<LocationService>()
+      ? Get.find<LocationService>()
+      : Get.put<LocationService>(LocationService());
 
   final ImagePicker _imagePicker = ImagePicker();
 
   final currentStep = 0.obs;
   final isLoading = false.obs;
   final isUploadingImage = false.obs;
+  final isDetectingLocation = false.obs;
+  final isSearchingLocations = false.obs;
   final isEditMode = false.obs;
 
   final selectedImagePath = ''.obs;
@@ -32,6 +42,14 @@ class OnboardingController extends GetxController {
   final countryController = TextEditingController();
   final customTeachingSkillController = TextEditingController();
   final customLearningSkillController = TextEditingController();
+
+  final locationSuggestions = <LocationSuggestion>[].obs;
+  final detectedCountryCode = ''.obs;
+  final detectedLatitude = RxnDouble();
+  final detectedLongitude = RxnDouble();
+
+  Timer? _locationSearchDebounce;
+  int _locationSearchToken = 0;
 
   final selectedTeachingLevel = 'Intermediate'.obs;
   final selectedLearningLevel = 'Beginner'.obs;
@@ -105,6 +123,7 @@ class OnboardingController extends GetxController {
 
   @override
   void onClose() {
+    _locationSearchDebounce?.cancel();
     fullNameController.dispose();
     bioController.dispose();
     cityController.dispose();
@@ -112,6 +131,122 @@ class OnboardingController extends GetxController {
     customTeachingSkillController.dispose();
     customLearningSkillController.dispose();
     super.onClose();
+  }
+
+  Future<void> detectCurrentLocation() async {
+    if (isDetectingLocation.value) return;
+
+    try {
+      isDetectingLocation.value = true;
+      locationSuggestions.clear();
+
+      final result = await _locationService.detectCurrentLocation();
+      if (result.city.isNotEmpty) {
+        cityController.text = result.city;
+      }
+      if (result.country.isNotEmpty) {
+        countryController.text = result.country;
+      }
+      detectedCountryCode.value = result.countryCode;
+      detectedLatitude.value = result.latitude;
+      detectedLongitude.value = result.longitude;
+
+      final label = [result.city, result.country]
+          .where((part) => part.isNotEmpty)
+          .join(', ');
+      AppSnackbar.success(
+        'Location Detected',
+        label.isNotEmpty ? 'Set location to $label.' : 'Location updated.',
+      );
+    } on LocationException catch (e) {
+      if (e.isPermissionDeniedForever || e.isServiceDisabled) {
+        AppSnackbar.warning(
+          'Location Unavailable',
+          e.message,
+          mainButton: TextButton(
+            onPressed: () {
+              if (e.isServiceDisabled) {
+                _locationService.openLocationSettings();
+              } else {
+                _locationService.openAppSettings();
+              }
+            },
+            child: const Text(
+              'Settings',
+              style: TextStyle(
+                color: AppColors.pureWhite,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        );
+      } else {
+        AppSnackbar.warning('Location Unavailable', e.message);
+      }
+    } catch (_) {
+      AppSnackbar.warning(
+        'Location Unavailable',
+        'Could not detect your location. Please enter your city and country manually.',
+      );
+    } finally {
+      isDetectingLocation.value = false;
+    }
+  }
+
+  void onCityChanged(String value) {
+    _clearDetectedCoordinates();
+    _locationSearchDebounce?.cancel();
+
+    final trimmed = value.trim();
+    if (trimmed.length < 2) {
+      locationSuggestions.clear();
+      isSearchingLocations.value = false;
+      return;
+    }
+
+    final token = ++_locationSearchToken;
+    _locationSearchDebounce = Timer(
+      const Duration(milliseconds: 380),
+      () => _fetchLocationSuggestions(trimmed, token),
+    );
+  }
+
+  void onCountryChanged(String _) {
+    _clearDetectedCoordinates();
+  }
+
+  Future<void> _fetchLocationSuggestions(String query, int token) async {
+    isSearchingLocations.value = true;
+    final results = await _locationService.searchCitySuggestions(query);
+    if (isClosed || token != _locationSearchToken) return;
+
+    locationSuggestions.assignAll(results);
+    isSearchingLocations.value = false;
+  }
+
+  void applyLocationSuggestion(LocationSuggestion suggestion) {
+    _locationSearchToken++;
+    _locationSearchDebounce?.cancel();
+    cityController.text = suggestion.city;
+    countryController.text = suggestion.country;
+    detectedCountryCode.value = suggestion.countryCode;
+    detectedLatitude.value = suggestion.latitude;
+    detectedLongitude.value = suggestion.longitude;
+    locationSuggestions.clear();
+    isSearchingLocations.value = false;
+  }
+
+  void dismissLocationSuggestions() {
+    _locationSearchToken++;
+    _locationSearchDebounce?.cancel();
+    locationSuggestions.clear();
+    isSearchingLocations.value = false;
+  }
+
+  void _clearDetectedCoordinates() {
+    detectedCountryCode.value = '';
+    detectedLatitude.value = null;
+    detectedLongitude.value = null;
   }
 
   Future<void> _loadExistingProfile() async {
@@ -132,11 +267,18 @@ class OnboardingController extends GetxController {
       if (profile.bio.isNotEmpty) {
         bioController.text = profile.bio;
       }
-      if ((profile.location['city'] as String?)?.isNotEmpty ?? false) {
-        cityController.text = profile.location['city'] as String;
+      if (profile.city.isNotEmpty) {
+        cityController.text = profile.city;
       }
-      if ((profile.location['country'] as String?)?.isNotEmpty ?? false) {
-        countryController.text = profile.location['country'] as String;
+      if (profile.country.isNotEmpty) {
+        countryController.text = profile.country;
+      }
+      detectedCountryCode.value = profile.countryCode;
+      final savedLat = profile.location['latitude'];
+      final savedLng = profile.location['longitude'];
+      if (savedLat is num && savedLng is num) {
+        detectedLatitude.value = savedLat.toDouble();
+        detectedLongitude.value = savedLng.toDouble();
       }
       if (profile.teachingSkills.isNotEmpty) {
         teachingSkills.assignAll(profile.teachingSkills);
@@ -189,16 +331,14 @@ class OnboardingController extends GetxController {
         'profileImagePublicId': result.publicId,
       });
 
-      Get.snackbar(
+      AppSnackbar.success(
         'Uploaded',
         'Profile picture saved successfully.',
-        snackPosition: SnackPosition.BOTTOM,
       );
     } catch (e) {
-      Get.snackbar(
+      AppSnackbar.error(
         'Upload Failed',
         e.toString().replaceFirst('Exception: ', ''),
-        snackPosition: SnackPosition.BOTTOM,
       );
     } finally {
       isUploadingImage.value = false;
@@ -353,10 +493,13 @@ class OnboardingController extends GetxController {
         user.uid,
         teachingSkills: isTeacherSelected ? teachingSkills.toList() : const [],
         learningSkills: isLearnerSelected ? learningSkills.toList() : const [],
-        location: {
-          'city': cityController.text.trim(),
-          'country': countryController.text.trim(),
-        },
+        location: UserModel.buildLocationMap(
+          city: cityController.text,
+          country: countryController.text,
+          countryCode: detectedCountryCode.value,
+          latitude: detectedLatitude.value,
+          longitude: detectedLongitude.value,
+        ),
         roles: roles,
         activeRole: activeRole,
         fullName: fullNameController.text.trim(),
@@ -386,6 +529,6 @@ class OnboardingController extends GetxController {
   }
 
   void _showError(String message) {
-    Get.snackbar('Required', message, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.warning('Required', message);
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 class AuthContainer extends StatelessWidget {
   const AuthContainer({
     super.key,
@@ -18,7 +20,7 @@ class AuthContainer extends StatelessWidget {
       width: double.infinity,
       constraints: BoxConstraints(minHeight: minHeight),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.pureWhite,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(42),
         ),

@@ -1,27 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" fill="none">
   <!-- Soft organic backdrop -->
-  <path d="M38 128C30 90 58 48 106 42C144 37 166 56 188 58C214 60 232 88 224 124C216 158 184 180 132 180C80 180 46 164 38 128Z" fill="#E0E1DD"/>
+  <path d="M38 128C30 90 58 48 106 42C144 37 166 56 188 58C214 60 232 88 224 124C216 158 184 180 132 180C80 180 46 164 38 128Z" fill="#E9DFD5"/>
   <!-- Lightbulb skill badge -->
-  <circle cx="182" cy="56" r="24" fill="#778DA9"/>
+  <circle cx="182" cy="56" r="24" fill="#D8B978"/>
   <path d="M182 43C176 43 172 47 172 52C172 55 174 58 176 60V63H188V60C190 58 192 55 192 52C192 47 188 43 182 43Z" fill="#FFFFFF"/>
-  <rect x="177" y="65" width="10" height="3" rx="1.5" fill="#0D1B2A"/>
+  <rect x="177" y="65" width="10" height="3" rx="1.5" fill="#291D2D"/>
 
   <!-- Skill card left -->
-  <rect x="44" y="62" width="84" height="58" rx="12" fill="#FFFFFF" stroke="#778DA9" stroke-width="2"/>
-  <circle cx="62" cy="82" r="8" fill="#1B263B"/>
-  <rect x="76" y="77" width="38" height="4.5" rx="2.2" fill="#0D1B2A"/>
-  <rect x="76" y="85" width="26" height="3.5" rx="1.7" fill="#778DA9"/>
-  <rect x="54" y="99" width="60" height="8" rx="4" fill="#E0E1DD"/>
+  <rect x="44" y="62" width="84" height="58" rx="12" fill="#FFFFFF" stroke="#A58BA8" stroke-width="2"/>
+  <circle cx="62" cy="82" r="8" fill="#321B3B"/>
+  <rect x="76" y="77" width="38" height="4.5" rx="2.2" fill="#291D2D"/>
+  <rect x="76" y="85" width="26" height="3.5" rx="1.7" fill="#817982"/>
+  <rect x="54" y="99" width="60" height="8" rx="4" fill="#DCD3E5"/>
 
   <!-- Skill exchange arrows -->
-  <path d="M96 142H164" stroke="#0D1B2A" stroke-width="3" stroke-linecap="round"/>
-  <path d="M156 134L165 142L156 150" stroke="#0D1B2A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M164 158H96" stroke="#415A77" stroke-width="3" stroke-linecap="round"/>
-  <path d="M104 150L95 158L104 166" stroke="#415A77" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M96 142H164" stroke="#321B3B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M156 134L165 142L156 150" stroke="#321B3B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M164 158H96" stroke="#C98262" stroke-width="3" stroke-linecap="round"/>
+  <path d="M104 150L95 158L104 166" stroke="#C98262" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- Second card bottom right -->
-  <rect x="134" y="96" width="80" height="36" rx="10" fill="#1B263B"/>
+  <rect x="134" y="96" width="80" height="36" rx="10" fill="#49304F"/>
   <circle cx="152" cy="114" r="7" fill="#FFFFFF"/>
   <rect x="165" y="109" width="36" height="4" rx="2" fill="#FFFFFF"/>
-  <rect x="165" y="117" width="24" height="3" rx="1.5" fill="#778DA9"/>
+  <rect x="165" y="117" width="24" height="3" rx="1.5" fill="#DCD3E5"/>
 </svg>

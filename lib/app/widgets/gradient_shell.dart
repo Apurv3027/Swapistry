@@ -26,10 +26,10 @@ class GradientShell extends StatelessWidget {
             end: Alignment.bottomCenter,
             stops: [0.0, 0.34, 0.72, 1.0],
             colors: [
-              AppColors.midnight,
-              AppColors.oxfordBlue,
-              AppColors.steelBlue,
-              AppColors.slateBlue,
+              AppColors.darkPlum,
+              AppColors.royalPlum,
+              AppColors.mutedPlum,
+              AppColors.dustyLavender,
             ],
           ),
         ),
@@ -45,28 +45,32 @@ class GradientActionButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.isLoading = false,
+    this.isSecondary = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
+  final bool isSecondary;
 
   @override
   Widget build(BuildContext context) {
+    final background = isSecondary ? AppColors.mutedPlum : AppColors.royalPlum;
+
     return SizedBox(
       width: double.infinity,
       height: 54,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.oxfordBlue.withValues(alpha: 0.72),
-          disabledBackgroundColor: AppColors.oxfordBlue.withValues(alpha: 0.45),
-          foregroundColor: Colors.white,
+          backgroundColor: background,
+          disabledBackgroundColor: background.withValues(alpha: 0.55),
+          foregroundColor: AppColors.pureWhite,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
             side: BorderSide(
-              color: Colors.white.withValues(alpha: 0.28),
+              color: AppColors.champagneGold.withValues(alpha: 0.45),
               width: 1.2,
             ),
           ),
@@ -77,7 +81,7 @@ class GradientActionButton extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white,
+                  color: AppColors.pureWhite,
                 ),
               )
             : Text(

@@ -4,14 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:swapistry/app/core/theme/app_colors.dart';
+import 'package:swapistry/app/core/theme/app_theme.dart';
 import 'package:swapistry/app/data/models/user_model.dart';
 import 'package:swapistry/app/data/services/local_storage_service.dart';
+import 'package:swapistry/app/data/services/location_service.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_primary_button.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_scaffold.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_text_field.dart';
 import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
+import 'package:swapistry/app/modules/dashboard/widgets/profile_statistics_section.dart';
 import 'package:swapistry/app/modules/intro/controllers/intro_controller.dart';
 import 'package:swapistry/app/modules/intro/views/intro_view.dart';
+import 'package:swapistry/app/modules/splash/views/splash_view.dart';
 import 'package:swapistry/app/routes/app_pages.dart';
 import 'package:swapistry/app/routes/app_routes.dart';
 import 'package:swapistry/app/widgets/confirm_logout_dialog.dart';
@@ -356,5 +361,183 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected, isFalse);
     expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsOneWidget);
+  });
+
+  test('AppColors and AppTheme apply Warm Plum & Champagne palette', () {
+    expect(AppColors.royalPlum, const Color(0xFF321B3B));
+    expect(AppColors.softIvory, const Color(0xFFFAF7F2));
+    expect(AppColors.pureWhite, const Color(0xFFFFFFFF));
+    expect(AppColors.mutedPlum, const Color(0xFF49304F));
+    expect(AppColors.paleLavender, const Color(0xFFDCD3E5));
+    expect(AppColors.champagneGold, const Color(0xFFD8B978));
+    expect(AppColors.terracotta, const Color(0xFFC98262));
+    expect(AppColors.sageGreen, const Color(0xFF82958A));
+    expect(AppColors.darkPlum, const Color(0xFF291D2D));
+    expect(AppColors.mutedGrey, const Color(0xFF817982));
+    expect(AppColors.warmBeige, const Color(0xFFE9DFD5));
+
+    final theme = AppTheme.light;
+    expect(theme.scaffoldBackgroundColor, AppColors.softIvory);
+    expect(theme.colorScheme.primary, AppColors.royalPlum);
+    expect(theme.colorScheme.secondary, AppColors.mutedPlum);
+    expect(theme.colorScheme.surface, AppColors.pureWhite);
+    expect(theme.colorScheme.onSurface, AppColors.darkPlum);
+    expect(theme.colorScheme.outline, AppColors.warmBeige);
+    expect(theme.chipTheme.selectedColor, AppColors.paleLavender);
+  });
+
+  testWidgets('SplashView renders Swapistry branding and progress indicator', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SplashView(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Swapistry'), findsOneWidget);
+    expect(find.text('Exchange Skills. Expand Horizons.'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  test('UserModel.buildLocationMap and getters normalize location data', () {
+    final locationMap = UserModel.buildLocationMap(
+      city: '  Ahmedabad ',
+      country: ' India ',
+      countryCode: 'in',
+      latitude: 23.0225,
+      longitude: 72.5714,
+    );
+
+    expect(locationMap['city'], 'Ahmedabad');
+    expect(locationMap['country'], 'India');
+    expect(locationMap['cityNormalized'], 'ahmedabad');
+    expect(locationMap['countryNormalized'], 'india');
+    expect(locationMap['countryCode'], 'IN');
+    expect(locationMap['latitude'], 23.0225);
+    expect(locationMap['longitude'], 72.5714);
+
+    final user = UserModel(
+      uid: 'u_loc',
+      fullName: 'Location Tester',
+      email: 'loc@example.com',
+      authProvider: 'email',
+      location: locationMap,
+    );
+
+    expect(user.city, 'Ahmedabad');
+    expect(user.country, 'India');
+    expect(user.countryCode, 'IN');
+    expect(user.locationDisplay, 'Ahmedabad, India');
+  });
+
+  test('LocationService.parseNominatimAddress handles city and town fallbacks', () {
+    final cityAddress = LocationService.parseNominatimAddress({
+      'city': 'Ahmedabad',
+      'state': 'Gujarat',
+      'country': 'India',
+      'country_code': 'in',
+    });
+    expect(cityAddress.city, 'Ahmedabad');
+    expect(cityAddress.state, 'Gujarat');
+    expect(cityAddress.country, 'India');
+    expect(cityAddress.countryCode, 'IN');
+
+    final townAddress = LocationService.parseNominatimAddress({
+      'town': 'Palo Alto',
+      'state': 'California',
+      'country': 'United States',
+      'country_code': 'us',
+    });
+    expect(townAddress.city, 'Palo Alto');
+    expect(townAddress.countryCode, 'US');
+
+    const suggestion = LocationSuggestion(
+      city: 'Singapore',
+      state: 'Singapore',
+      country: 'Singapore',
+      countryCode: 'SG',
+    );
+    expect(suggestion.displayLabel, 'Singapore, Singapore');
+  });
+
+  test('ProfileStatistics parses, clamps, and formats dynamic values', () {
+    final defaults = ProfileStatistics.fromMap(null);
+    expect(defaults.totalSessionsCompleted, 0);
+    expect(defaults.formattedHoursTaught, '0h');
+    expect(defaults.formattedHoursLearned, '0h');
+    expect(defaults.creditsEarned, 0);
+    expect(defaults.creditsSpent, 0);
+    expect(defaults.formattedRating, '0.0');
+
+    final user = UserModel.fromMap({
+      'uid': 'u_stats',
+      'fullName': 'Stats User',
+      'email': 'stats@example.com',
+      'authProvider': 'email',
+      'statistics': {
+        'totalSessionsCompleted': 14,
+        'totalHoursTaught': 18.5,
+        'totalHoursLearned': 9,
+        'creditsEarned': 240,
+        'creditsSpent': 110,
+        'averageRating': 4.85,
+        'ratingCount': 12,
+      },
+    });
+
+    expect(user.statistics.totalSessionsCompleted, 14);
+    expect(user.statistics.formattedHoursTaught, '18.5h');
+    expect(user.statistics.formattedHoursLearned, '9h');
+    expect(user.statistics.creditsEarned, 240);
+    expect(user.statistics.creditsSpent, 110);
+    expect(user.statistics.formattedRating, '4.8');
+    expect(user.statistics.ratingCount, 12);
+
+    final serialized = UserModel.fromMap(user.toMap());
+    expect(serialized.statistics.totalSessionsCompleted, 14);
+    expect(serialized.statistics.creditsEarned, 240);
+  });
+
+  testWidgets('ProfileStatisticsSection displays all 6 statistics dynamically', (
+    WidgetTester tester,
+  ) async {
+    const stats = ProfileStatistics(
+      totalSessionsCompleted: 12,
+      totalHoursTaught: 16.5,
+      totalHoursLearned: 8.0,
+      creditsEarned: 180,
+      creditsSpent: 75,
+      averageRating: 4.9,
+      ratingCount: 9,
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: EdgeInsets.all(16),
+            child: ProfileStatisticsSection(statistics: stats),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Profile Statistics'), findsOneWidget);
+    expect(find.text('Sessions Completed'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('Hours Taught'), findsOneWidget);
+    expect(find.text('16.5h'), findsOneWidget);
+    expect(find.text('Hours Learned'), findsOneWidget);
+    expect(find.text('8h'), findsOneWidget);
+    expect(find.text('Credits Earned'), findsOneWidget);
+    expect(find.text('180'), findsOneWidget);
+    expect(find.text('Credits Spent'), findsOneWidget);
+    expect(find.text('75'), findsOneWidget);
+    expect(find.text('Average Rating'), findsOneWidget);
+    expect(find.text('4.9'), findsOneWidget);
+    expect(find.text('(9)'), findsOneWidget);
   });
 }

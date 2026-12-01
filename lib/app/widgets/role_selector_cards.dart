@@ -62,7 +62,7 @@ class RoleSelectionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.oxfordBlue : AppColors.scaffoldBackground,
+      color: selected ? AppColors.paleLavender : AppColors.softIvory,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -72,7 +72,7 @@ class RoleSelectionTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? AppColors.oxfordBlue : AppColors.alabaster,
+              color: selected ? AppColors.royalPlum : AppColors.warmBeige,
               width: 1.4,
             ),
           ),
@@ -82,14 +82,14 @@ class RoleSelectionTile extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: selected
-                      ? Colors.white.withValues(alpha: 0.16)
-                      : AppColors.alabaster,
+                      ? AppColors.royalPlum
+                      : AppColors.warmBeige,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   role.icon,
                   size: 20,
-                  color: selected ? Colors.white : AppColors.oxfordBlue,
+                  color: selected ? AppColors.pureWhite : AppColors.mutedPlum,
                 ),
               ),
               const SizedBox(width: 12),
@@ -99,8 +99,8 @@ class RoleSelectionTile extends StatelessWidget {
                   children: [
                     Text(
                       role.title,
-                      style: TextStyle(
-                        color: selected ? Colors.white : AppColors.midnight,
+                      style: const TextStyle(
+                        color: AppColors.darkPlum,
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -110,8 +110,8 @@ class RoleSelectionTile extends StatelessWidget {
                       role.tagline,
                       style: TextStyle(
                         color: selected
-                            ? AppColors.alabaster
-                            : AppColors.steelBlue,
+                            ? AppColors.mutedPlum
+                            : AppColors.mutedGrey,
                         fontSize: 12.5,
                       ),
                     ),
@@ -123,7 +123,7 @@ class RoleSelectionTile extends StatelessWidget {
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked_rounded,
                 size: 22,
-                color: selected ? Colors.white : AppColors.slateBlue,
+                color: selected ? AppColors.royalPlum : AppColors.mutedGrey,
               ),
             ],
           ),

@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../widgets/confirm_logout_dialog.dart';
 import '../../../widgets/gradient_shell.dart';
 import '../../../widgets/responsive_layout.dart';
@@ -35,7 +37,7 @@ class OnboardingView extends GetView<OnboardingController> {
             ListTile(
               leading: const Icon(
                 Icons.photo_library_outlined,
-                color: AppColors.oxfordBlue,
+                color: AppColors.royalPlum,
               ),
               title: const Text('Choose from Gallery'),
               onTap: () {
@@ -46,7 +48,7 @@ class OnboardingView extends GetView<OnboardingController> {
             ListTile(
               leading: const Icon(
                 Icons.camera_alt_outlined,
-                color: AppColors.oxfordBlue,
+                color: AppColors.royalPlum,
               ),
               title: const Text('Take a Photo'),
               onTap: () {
@@ -75,109 +77,128 @@ class OnboardingView extends GetView<OnboardingController> {
                 (isCompact ? 124 : 140))
             .clamp(0.0, double.infinity);
 
-    return GradientShell(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.scaffoldBackground,
         resizeToAvoidBottomInset: true,
-        body: SafeArea(
-          child: Column(
-            children: [
-              ResponsiveCenter(
-                maxWidth: 580,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    isCompact ? 6 : 12,
-                    8,
-                    isCompact ? 14 : 20,
-                    4,
-                  ),
-                  child: Obx(() {
-                    final keys = controller.stepKeys;
-                    final step = controller.currentStep.value.clamp(
-                      0,
-                      keys.length - 1,
-                    );
-                    final stepKey = keys[step];
-                    return Column(
-                      children: [
-                        Row(
-                          children: [
-                            IconButton(
-                              onPressed: () {
-                                if (step > 0) {
-                                  controller.previousStep();
-                                } else if (canPop) {
-                                  Get.back<void>();
-                                } else {
-                                  confirmAndLogout(context, controller.logout);
-                                }
-                              },
-                              icon: Icon(
-                                step > 0 || canPop
-                                    ? Icons.arrow_back_ios_new_rounded
-                                    : Icons.logout_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                _stepTitleForKey(stepKey),
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            SizedBox(
-                              width: 48,
-                              child: Text(
-                                '${step + 1} of ${keys.length}',
-                                textAlign: TextAlign.end,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: isCompact ? 24 : 42,
-                          ),
-                          child: Row(
-                            children: List.generate(keys.length, (index) {
-                              final isFilled = index <= step;
-                              return Expanded(
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 220),
-                                  height: 4,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isFilled
-                                        ? Colors.white
-                                        : Colors.white.withValues(alpha: 0.35),
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                      ],
-                    );
-                  }),
+        body: Column(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.royalPlum,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
                 ),
               ),
-              Expanded(
+              child: SafeArea(
+                bottom: false,
+                child: ResponsiveCenter(
+                  maxWidth: 580,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isCompact ? 6 : 12,
+                      6,
+                      isCompact ? 14 : 20,
+                      14,
+                    ),
+                    child: Obx(() {
+                      final keys = controller.stepKeys;
+                      final step = controller.currentStep.value.clamp(
+                        0,
+                        keys.length - 1,
+                      );
+                      final stepKey = keys[step];
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                onPressed: () {
+                                  if (step > 0) {
+                                    controller.previousStep();
+                                  } else if (canPop) {
+                                    Get.back<void>();
+                                  } else {
+                                    confirmAndLogout(context, controller.logout);
+                                  }
+                                },
+                                icon: Icon(
+                                  step > 0 || canPop
+                                      ? Icons.arrow_back_ios_new_rounded
+                                      : Icons.logout_rounded,
+                                  color: AppColors.pureWhite,
+                                  size: 20,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  _stepTitleForKey(stepKey),
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.pureWhite,
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 48,
+                                child: Text(
+                                  '${step + 1} of ${keys.length}',
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    color: AppColors.paleLavender,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isCompact ? 24 : 42,
+                            ),
+                            child: Row(
+                              children: List.generate(keys.length, (index) {
+                                final isFilled = index <= step;
+                                return Expanded(
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    height: 4,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isFilled
+                                          ? AppColors.champagneGold
+                                          : AppColors.pureWhite.withValues(
+                                              alpha: 0.25,
+                                            ),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: SafeArea(
+                top: false,
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
@@ -257,8 +278,8 @@ class OnboardingView extends GetView<OnboardingController> {
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -277,7 +298,7 @@ class OnboardingView extends GetView<OnboardingController> {
         Text(
           'Tell Us About\nYourself',
           style: TextStyle(
-            color: Colors.white,
+            color: AppColors.darkPlum,
             fontSize: isCompact ? 23 : 26,
             fontWeight: FontWeight.w700,
             height: 1.2,
@@ -287,7 +308,7 @@ class OnboardingView extends GetView<OnboardingController> {
         Text(
           'Add your profile photo and location so skill partners nearby can connect with you.',
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.85),
+            color: AppColors.mutedGrey,
             fontSize: isCompact ? 13 : 14,
             height: 1.4,
           ),
@@ -313,19 +334,19 @@ class OnboardingView extends GetView<OnboardingController> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      width: 2,
+                      color: AppColors.champagneGold,
+                      width: 2.2,
                     ),
                   ),
                   child: CircleAvatar(
                     radius: isCompact ? 40 : 46,
-                    backgroundColor: AppColors.alabaster,
+                    backgroundColor: AppColors.paleLavender,
                     backgroundImage: imageProvider,
                     child: imageProvider == null
                         ? Icon(
                             Icons.person_outline,
                             size: isCompact ? 36 : 42,
-                            color: AppColors.oxfordBlue,
+                            color: AppColors.royalPlum,
                           )
                         : null,
                   ),
@@ -334,19 +355,28 @@ class OnboardingView extends GetView<OnboardingController> {
                   const Positioned.fill(
                     child: CircleAvatar(
                       backgroundColor: Colors.black45,
-                      child: CircularProgressIndicator(color: Colors.white),
+                      child: CircularProgressIndicator(
+                        color: AppColors.champagneGold,
+                      ),
                     ),
                   )
                 else
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor: Colors.white,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      iconSize: 17,
-                      color: AppColors.oxfordBlue,
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      onPressed: () => _showImageSourceSheet(context),
+                  Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.pureWhite,
+                      border: Border.all(color: AppColors.warmBeige),
+                    ),
+                    child: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: AppColors.pureWhite,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        iconSize: 17,
+                        color: AppColors.royalPlum,
+                        icon: const Icon(Icons.camera_alt_outlined),
+                        onPressed: () => _showImageSourceSheet(context),
+                      ),
                     ),
                   ),
               ],
@@ -359,7 +389,7 @@ class OnboardingView extends GetView<OnboardingController> {
             onPressed: controller.isUploadingImage.value
                 ? null
                 : () => _showImageSourceSheet(context),
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            style: TextButton.styleFrom(foregroundColor: AppColors.mutedPlum),
             child: const Text(
               'Upload Profile Picture',
               style: TextStyle(fontWeight: FontWeight.w600),
@@ -369,17 +399,7 @@ class OnboardingView extends GetView<OnboardingController> {
         const SizedBox(height: 10),
         Container(
           padding: EdgeInsets.all(isCompact ? 14 : 18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
+          decoration: AppDecorations.card(radius: 24, withShadow: true),
           child: Column(
             children: [
               TextField(
@@ -402,56 +422,8 @@ class OnboardingView extends GetView<OnboardingController> {
                   prefixIcon: Icon(Icons.edit_note_rounded),
                 ),
               ),
-              const SizedBox(height: 14),
-              if (useTwoColLocation)
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: controller.cityController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'City *',
-                          hintText: 'e.g. Ahmedabad',
-                          prefixIcon: Icon(Icons.location_city_outlined),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: controller.countryController,
-                        textInputAction: TextInputAction.done,
-                        decoration: const InputDecoration(
-                          labelText: 'Country *',
-                          hintText: 'e.g. India',
-                          prefixIcon: Icon(Icons.public_outlined),
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              else ...[
-                TextField(
-                  controller: controller.cityController,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'City *',
-                    hintText: 'e.g. Ahmedabad',
-                    prefixIcon: Icon(Icons.location_city_outlined),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: controller.countryController,
-                  textInputAction: TextInputAction.done,
-                  decoration: const InputDecoration(
-                    labelText: 'Country *',
-                    hintText: 'e.g. India',
-                    prefixIcon: Icon(Icons.public_outlined),
-                  ),
-                ),
-              ],
+              const SizedBox(height: 16),
+              _buildLocationSection(useTwoColLocation: useTwoColLocation),
               Obx(() {
                 if (!controller.isEditMode.value) {
                   return const SizedBox.shrink();
@@ -463,7 +435,7 @@ class OnboardingView extends GetView<OnboardingController> {
                     const Text(
                       'Your Roles',
                       style: TextStyle(
-                        color: AppColors.midnight,
+                        color: AppColors.darkPlum,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -487,6 +459,247 @@ class OnboardingView extends GetView<OnboardingController> {
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildLocationSection({required bool useTwoColLocation}) {
+    final cityField = TextField(
+      controller: controller.cityController,
+      textInputAction: TextInputAction.next,
+      onChanged: controller.onCityChanged,
+      decoration: const InputDecoration(
+        labelText: 'City *',
+        hintText: 'e.g. Ahmedabad',
+        prefixIcon: Icon(Icons.location_city_outlined),
+      ),
+    );
+
+    final countryField = TextField(
+      controller: controller.countryController,
+      textInputAction: TextInputAction.done,
+      onChanged: controller.onCountryChanged,
+      decoration: const InputDecoration(
+        labelText: 'Country *',
+        hintText: 'e.g. India',
+        prefixIcon: Icon(Icons.public_outlined),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Location',
+                style: TextStyle(
+                  color: AppColors.darkPlum,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Obx(() {
+              final detecting = controller.isDetectingLocation.value;
+              return OutlinedButton.icon(
+                onPressed: detecting ? null : controller.detectCurrentLocation,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.paleLavender.withValues(alpha: 0.45),
+                  foregroundColor: AppColors.royalPlum,
+                  side: const BorderSide(color: AppColors.warmBeige),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                icon: detecting
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.royalPlum,
+                        ),
+                      )
+                    : const Icon(Icons.my_location_rounded, size: 15),
+                label: Text(
+                  detecting ? 'Detecting...' : 'Use Current Location',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (useTwoColLocation)
+          Row(
+            children: [
+              Expanded(child: cityField),
+              const SizedBox(width: 12),
+              Expanded(child: countryField),
+            ],
+          )
+        else ...[
+          cityField,
+          const SizedBox(height: 14),
+          countryField,
+        ],
+        Obx(() {
+          final searching = controller.isSearchingLocations.value;
+          final suggestions = controller.locationSuggestions;
+          if (!searching && suggestions.isEmpty) {
+            return const SizedBox.shrink();
+          }
+
+          return Container(
+            margin: const EdgeInsets.only(top: 10),
+            decoration: BoxDecoration(
+              color: AppColors.softIvory,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.warmBeige),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (searching)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.royalPlum,
+                          ),
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Finding matching cities...',
+                          style: TextStyle(
+                            color: AppColors.mutedGrey,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 6, 2),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Suggestions',
+                            style: TextStyle(
+                              color: AppColors.mutedGrey,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: controller.dismissLocationSuggestions,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: AppColors.mutedGrey,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                          tooltip: 'Dismiss suggestions',
+                        ),
+                      ],
+                    ),
+                  ),
+                  ...suggestions.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final suggestion = entry.value;
+                    final subtitleParts = [
+                      if (suggestion.state.isNotEmpty &&
+                          suggestion.state.toLowerCase() !=
+                              suggestion.city.toLowerCase())
+                        suggestion.state,
+                      suggestion.country,
+                    ].join(', ');
+
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (index > 0)
+                          const Divider(height: 1, color: AppColors.warmBeige),
+                        InkWell(
+                          onTap: () =>
+                              controller.applyLocationSuggestion(suggestion),
+                          borderRadius: index == suggestions.length - 1
+                              ? const BorderRadius.vertical(
+                                  bottom: Radius.circular(14),
+                                )
+                              : BorderRadius.zero,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.location_on_outlined,
+                                  size: 17,
+                                  color: AppColors.royalPlum,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        suggestion.city,
+                                        style: const TextStyle(
+                                          color: AppColors.darkPlum,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (subtitleParts.isNotEmpty)
+                                        Text(
+                                          subtitleParts,
+                                          style: const TextStyle(
+                                            color: AppColors.mutedGrey,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                ],
+              ],
+            ),
+          );
+        }),
       ],
     );
   }
@@ -515,7 +728,7 @@ class OnboardingView extends GetView<OnboardingController> {
         Text(
           title,
           style: TextStyle(
-            color: Colors.white,
+            color: AppColors.darkPlum,
             fontSize: isCompact ? 23 : 26,
             fontWeight: FontWeight.w700,
             height: 1.2,
@@ -525,7 +738,7 @@ class OnboardingView extends GetView<OnboardingController> {
         Text(
           subtitle,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.85),
+            color: AppColors.mutedGrey,
             fontSize: isCompact ? 13 : 14,
             height: 1.4,
           ),
@@ -558,10 +771,7 @@ class OnboardingView extends GetView<OnboardingController> {
         SizedBox(height: isCompact ? 16 : 22),
         Container(
           padding: EdgeInsets.all(isCompact ? 12 : 14),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(20),
-          ),
+          decoration: AppDecorations.card(radius: 20, withShadow: true),
           child: Column(
             children: [
               DropdownButtonFormField<String>(
@@ -598,10 +808,9 @@ class OnboardingView extends GetView<OnboardingController> {
                   const SizedBox(width: 8),
                   ElevatedButton(
                     onPressed: onAddCustom,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
+                    style: AppButtonStyles.secondary.copyWith(
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                       ),
                     ),
                     child: const Text('Add'),

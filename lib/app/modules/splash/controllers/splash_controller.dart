@@ -6,6 +6,8 @@ import '../../../data/services/local_storage_service.dart';
 import '../../../routes/app_routes.dart';
 
 class SplashController extends GetxController {
+  static const Duration _minSplashDuration = Duration(milliseconds: 1600);
+
   final AuthRepository _authRepository = Get.find<AuthRepository>();
   final UserRepository _userRepository = Get.find<UserRepository>();
 
@@ -16,13 +18,20 @@ class SplashController extends GetxController {
   }
 
   Future<void> _resolveInitialRoute() async {
+    final minDelay = Future<void>.delayed(_minSplashDuration);
+    final targetRoute = await _determineTargetRoute();
+    await minDelay;
+    if (isClosed) return;
+    Get.offAllNamed(targetRoute);
+  }
+
+  Future<String> _determineTargetRoute() async {
     var user = _authRepository.currentUser;
     if (user == null) {
       final hasSeenIntro =
           Get.isRegistered<LocalStorageService>() &&
           Get.find<LocalStorageService>().hasSeenIntro;
-      Get.offAllNamed(hasSeenIntro ? AppRoutes.login : AppRoutes.intro);
-      return;
+      return hasSeenIntro ? AppRoutes.login : AppRoutes.intro;
     }
 
     try {
@@ -32,24 +41,21 @@ class SplashController extends GetxController {
     }
 
     if (user == null) {
-      Get.offAllNamed(AppRoutes.login);
-      return;
+      return AppRoutes.login;
     }
 
     final usesPasswordProvider = user.providerData.any(
       (info) => info.providerId == 'password',
     );
     if (usesPasswordProvider && !user.emailVerified) {
-      Get.offAllNamed(AppRoutes.emailVerification);
-      return;
+      return AppRoutes.emailVerification;
     }
 
     try {
       final profile = await _userRepository.getUser(user.uid);
       if (profile == null) {
         await _authRepository.logout();
-        Get.offAllNamed(AppRoutes.login);
-        return;
+        return AppRoutes.login;
       }
 
       if (Get.isRegistered<LocalStorageService>()) {
@@ -59,16 +65,14 @@ class SplashController extends GetxController {
         );
       }
 
-      Get.offAllNamed(
-        profile.isOnboardingCompleted
-            ? AppRoutes.dashboard
-            : AppRoutes.onboarding,
-      );
+      return profile.isOnboardingCompleted
+          ? AppRoutes.dashboard
+          : AppRoutes.onboarding;
     } catch (_) {
       final localDone =
           Get.isRegistered<LocalStorageService>() &&
           Get.find<LocalStorageService>().isOnboardingCompleted(user.uid);
-      Get.offAllNamed(localDone ? AppRoutes.dashboard : AppRoutes.onboarding);
+      return localDone ? AppRoutes.dashboard : AppRoutes.onboarding;
     }
   }
 }

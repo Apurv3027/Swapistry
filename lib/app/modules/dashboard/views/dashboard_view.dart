@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/user_model.dart';
 import '../../../routes/app_routes.dart';
 import '../../../widgets/confirm_logout_dialog.dart';
@@ -10,6 +12,7 @@ import '../../../widgets/responsive_layout.dart';
 import '../../../widgets/role_selector_cards.dart';
 import '../../../widgets/skill_pill_chip.dart';
 import '../controllers/dashboard_controller.dart';
+import '../widgets/profile_statistics_section.dart';
 
 class DashboardView extends GetView<DashboardController> {
   const DashboardView({super.key});
@@ -21,53 +24,67 @@ class DashboardView extends GetView<DashboardController> {
     final isCompact = screenWidth < ResponsiveBreakpoints.compactPhone;
     final isWideTablet = screenWidth >= ResponsiveBreakpoints.wideTablet;
 
-    return GradientShell(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
       child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: Column(
-            children: [
-              ResponsiveCenter(
-                maxWidth: isWideTablet ? 920 : 600,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    isCompact ? 8 : 16,
-                    8,
-                    isCompact ? 8 : 12,
-                    6,
-                  ),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 48),
-                      const Expanded(
-                        child: Text(
-                          'Swapistry',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 17.5,
-                            fontWeight: FontWeight.w700,
+        backgroundColor: AppColors.scaffoldBackground,
+        body: Column(
+          children: [
+            Container(
+              color: AppColors.royalPlum,
+              child: SafeArea(
+                bottom: false,
+                child: ResponsiveCenter(
+                  maxWidth: isWideTablet ? 920 : 600,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isCompact ? 8 : 16,
+                      6,
+                      isCompact ? 8 : 12,
+                      8,
+                    ),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 48),
+                        const Expanded(
+                          child: Text(
+                            'Swapistry',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColors.pureWhite,
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Logout',
-                        icon: const Icon(
-                          Icons.logout_rounded,
-                          color: Colors.white,
+                        IconButton(
+                          tooltip: 'Logout',
+                          icon: const Icon(
+                            Icons.logout_rounded,
+                            color: AppColors.pureWhite,
+                          ),
+                          onPressed: () =>
+                              confirmAndLogout(context, controller.logout),
                         ),
-                        onPressed: () =>
-                            confirmAndLogout(context, controller.logout),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-              Expanded(
+            ),
+            Expanded(
+              child: SafeArea(
+                top: false,
                 child: Obx(() {
                   if (controller.isLoading.value) {
                     return const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
+                      child: CircularProgressIndicator(
+                        color: AppColors.royalPlum,
+                      ),
                     );
                   }
 
@@ -83,17 +100,13 @@ class DashboardView extends GetView<DashboardController> {
                               'Could not load your profile.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.darkPlum,
                                 fontSize: 15,
                               ),
                             ),
                             const SizedBox(height: 14),
                             ElevatedButton(
                               onPressed: controller.loadProfile,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: AppColors.oxfordBlue,
-                              ),
                               child: const Text('Retry'),
                             ),
                           ],
@@ -104,20 +117,21 @@ class DashboardView extends GetView<DashboardController> {
 
                   return RefreshIndicator(
                     onRefresh: controller.loadProfile,
-                    color: AppColors.oxfordBlue,
+                    color: AppColors.royalPlum,
+                    backgroundColor: AppColors.pureWhite,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         return SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: EdgeInsets.fromLTRB(
                             horizontalPad,
-                            14,
+                            18,
                             horizontalPad,
                             24,
                           ),
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
-                              minHeight: (constraints.maxHeight - 38).clamp(
+                              minHeight: (constraints.maxHeight - 42).clamp(
                                 0.0,
                                 double.infinity,
                               ),
@@ -141,8 +155,8 @@ class DashboardView extends GetView<DashboardController> {
                   );
                 }),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -160,6 +174,11 @@ class DashboardView extends GetView<DashboardController> {
         _buildActiveRoleCard(profile),
         SizedBox(height: isCompact ? 16 : 20),
         _buildCreditsCard(profile),
+        SizedBox(height: isCompact ? 18 : 22),
+        ProfileStatisticsSection(
+          statistics: profile.statistics,
+          isCompact: isCompact,
+        ),
         if (profile.bio.isNotEmpty) ...[
           const SizedBox(height: 20),
           _buildAboutSection(profile.bio),
@@ -231,6 +250,11 @@ class DashboardView extends GetView<DashboardController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildActiveRoleCard(profile),
+              const SizedBox(height: 22),
+              ProfileStatisticsSection(
+                statistics: profile.statistics,
+                isCompact: isCompact,
+              ),
               if (showTeach) ...[
                 const SizedBox(height: 22),
                 _buildSkillSection(
@@ -257,122 +281,135 @@ class DashboardView extends GetView<DashboardController> {
   }
 
   Widget _buildProfileHeader(UserModel profile, {required bool isCompact}) {
-    final city = profile.location['city'] as String? ?? '';
-    final country = profile.location['country'] as String? ?? '';
-    final locationText = [
-      city,
-      country,
-    ].where((part) => part.isNotEmpty).join(', ');
+    final locationText = profile.locationDisplay;
 
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(2.5),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.85),
-              width: 2,
+    return Container(
+      padding: EdgeInsets.all(isCompact ? 16 : 20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.royalPlum, AppColors.mutedPlum],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.royalPlum.withValues(alpha: 0.16),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(2.5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.champagneGold,
+                width: 2,
+              ),
+            ),
+            child: CircleAvatar(
+              radius: isCompact ? 30 : 34,
+              backgroundColor: AppColors.paleLavender,
+              backgroundImage: profile.profileImageUrl.isNotEmpty
+                  ? NetworkImage(profile.profileImageUrl)
+                  : null,
+              child: profile.profileImageUrl.isEmpty
+                  ? Icon(
+                      Icons.person_outline,
+                      size: isCompact ? 28 : 32,
+                      color: AppColors.royalPlum,
+                    )
+                  : null,
             ),
           ),
-          child: CircleAvatar(
-            radius: isCompact ? 30 : 34,
-            backgroundColor: AppColors.alabaster,
-            backgroundImage: profile.profileImageUrl.isNotEmpty
-                ? NetworkImage(profile.profileImageUrl)
-                : null,
-            child: profile.profileImageUrl.isEmpty
-                ? Icon(
-                    Icons.person_outline,
-                    size: isCompact ? 28 : 32,
-                    color: AppColors.oxfordBlue,
-                  )
-                : null,
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                profile.fullName.isNotEmpty
-                    ? profile.fullName
-                    : 'Swapistry Explorer',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: isCompact ? 20 : 22,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                profile.email,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.84),
-                  fontSize: isCompact ? 12.5 : 13.5,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: Text(
-                      profile.roleLabel,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  profile.fullName.isNotEmpty
+                      ? profile.fullName
+                      : 'Swapistry Explorer',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.pureWhite,
+                    fontSize: isCompact ? 20 : 22,
+                    fontWeight: FontWeight.w700,
                   ),
-                  if (locationText.isNotEmpty)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          size: 14,
-                          color: Colors.white.withValues(alpha: 0.8),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  profile.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.paleLavender,
+                    fontSize: isCompact ? 12.5 : 13.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.champagneGold.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.champagneGold.withValues(alpha: 0.65),
                         ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            locationText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 12.5,
+                      ),
+                      child: Text(
+                        profile.roleLabel,
+                        style: const TextStyle(
+                          color: AppColors.pureWhite,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (locationText.isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: AppColors.champagneGold,
+                          ),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              locationText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.paleLavender,
+                                fontSize: 12.5,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ],
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -384,14 +421,14 @@ class DashboardView extends GetView<DashboardController> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(22),
-      ),
+      decoration: AppDecorations.card(radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: activeCards.map((role) {
           final isLast = role == activeCards.last;
+          final roleColor = role.keyName == UserRoles.teacher
+              ? AppColors.terracotta
+              : AppColors.royalPlum;
           return Padding(
             padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
             child: Column(
@@ -399,12 +436,12 @@ class DashboardView extends GetView<DashboardController> {
               children: [
                 Row(
                   children: [
-                    Icon(role.icon, size: 18, color: AppColors.oxfordBlue),
+                    Icon(role.icon, size: 18, color: roleColor),
                     const SizedBox(width: 8),
                     Text(
                       '${role.title} Mode',
                       style: const TextStyle(
-                        color: AppColors.midnight,
+                        color: AppColors.darkPlum,
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -423,14 +460,14 @@ class DashboardView extends GetView<DashboardController> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.scaffoldBackground,
+                            color: AppColors.softIvory,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.alabaster),
+                            border: Border.all(color: AppColors.warmBeige),
                           ),
                           child: Text(
                             item,
                             style: const TextStyle(
-                              color: AppColors.steelBlue,
+                              color: AppColors.mutedGrey,
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                             ),
@@ -450,28 +487,18 @@ class DashboardView extends GetView<DashboardController> {
   Widget _buildCreditsCard(UserModel profile) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: AppDecorations.card(radius: 24, withShadow: true),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: AppColors.alabaster,
+            decoration: BoxDecoration(
+              color: AppColors.champagneGold.withValues(alpha: 0.25),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.stars_rounded,
-              color: AppColors.oxfordBlue,
+              color: AppColors.royalPlum,
               size: 22,
             ),
           ),
@@ -480,7 +507,7 @@ class DashboardView extends GetView<DashboardController> {
             child: Text(
               'Skill Credits',
               style: TextStyle(
-                color: AppColors.midnight,
+                color: AppColors.darkPlum,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -489,13 +516,16 @@ class DashboardView extends GetView<DashboardController> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.oxfordBlue,
+              color: AppColors.royalPlum,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: AppColors.champagneGold.withValues(alpha: 0.65),
+              ),
             ),
             child: Text(
               '${profile.credits}',
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.pureWhite,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -513,7 +543,7 @@ class DashboardView extends GetView<DashboardController> {
         const Text(
           'About',
           style: TextStyle(
-            color: Colors.white,
+            color: AppColors.darkPlum,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -521,14 +551,11 @@ class DashboardView extends GetView<DashboardController> {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(20),
-          ),
+          decoration: AppDecorations.card(radius: 20),
           child: Text(
             bio,
             style: const TextStyle(
-              color: AppColors.midnight,
+              color: AppColors.darkPlum,
               fontSize: 14,
               height: 1.45,
             ),
@@ -550,7 +577,7 @@ class DashboardView extends GetView<DashboardController> {
         Text(
           title,
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.darkPlum,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -559,7 +586,7 @@ class DashboardView extends GetView<DashboardController> {
         if (skills.isEmpty)
           Text(
             emptyText,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.8)),
+            style: const TextStyle(color: AppColors.mutedGrey),
           )
         else
           Wrap(

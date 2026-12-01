@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../core/theme/app_snackbar.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/user_repository.dart';
@@ -209,7 +210,7 @@ class AuthController extends GetxController {
 
       await _authRepository.sendPasswordResetEmail(email);
 
-      Get.snackbar(
+      AppSnackbar.success(
         'Success',
         'Password reset email sent. Please check your inbox.',
       );
@@ -229,7 +230,7 @@ class AuthController extends GetxController {
 
       await _authRepository.resendVerificationEmail();
 
-      Get.snackbar('Success', 'Verification email sent successfully.');
+      AppSnackbar.success('Success', 'Verification email sent successfully.');
     } on FirebaseAuthException catch (e) {
       _showError(_getAuthError(e.code));
     } catch (e) {
@@ -313,7 +314,7 @@ class AuthController extends GetxController {
   }
 
   void _showError(String message) {
-    Get.snackbar('Error', message, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.error('Error', message);
   }
 
   String _getAuthError(String code) {
