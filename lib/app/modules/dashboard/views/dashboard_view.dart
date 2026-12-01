@@ -4,13 +4,14 @@ import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/skill_model.dart';
 import '../../../data/models/user_model.dart';
 import '../../../routes/app_routes.dart';
 import '../../../widgets/confirm_logout_dialog.dart';
 import '../../../widgets/gradient_shell.dart';
 import '../../../widgets/responsive_layout.dart';
 import '../../../widgets/role_selector_cards.dart';
-import '../../../widgets/skill_pill_chip.dart';
+import '../../skills/widgets/skill_detail_card.dart';
 import '../controllers/dashboard_controller.dart';
 import '../widgets/profile_statistics_section.dart';
 
@@ -188,8 +189,8 @@ class DashboardView extends GetView<DashboardController> {
           _buildSkillSection(
             title: 'Skills I Teach',
             emptyText: 'No teaching skills added yet.',
-            skills: profile.teachingSkills,
-            isCompact: isCompact,
+            skills: profile.teachingSkillModels,
+            isTeaching: true,
           ),
         ],
         if (showLearn) ...[
@@ -197,11 +198,30 @@ class DashboardView extends GetView<DashboardController> {
           _buildSkillSection(
             title: 'Skills I Want to Learn',
             emptyText: 'No learning skills added yet.',
-            skills: profile.learningSkills,
-            isCompact: isCompact,
+            skills: profile.learningSkillModels,
+            isTeaching: false,
           ),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: () => Get.toNamed(AppRoutes.skillsManagement),
+            style: AppButtonStyles.secondary.copyWith(
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 19),
+            label: const Text(
+              'Manage Skills & Categories',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         GradientActionButton(
           label: 'Edit Profile & Skills',
           onPressed: () => Get.toNamed(
@@ -233,6 +253,25 @@ class DashboardView extends GetView<DashboardController> {
                 _buildAboutSection(profile.bio),
               ],
               const SizedBox(height: 24),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: () => Get.toNamed(AppRoutes.skillsManagement),
+                  style: AppButtonStyles.secondary.copyWith(
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 19),
+                  label: const Text(
+                    'Manage Skills & Categories',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               GradientActionButton(
                 label: 'Edit Profile & Skills',
                 onPressed: () => Get.toNamed(
@@ -260,8 +299,8 @@ class DashboardView extends GetView<DashboardController> {
                 _buildSkillSection(
                   title: 'Skills I Teach',
                   emptyText: 'No teaching skills added yet.',
-                  skills: profile.teachingSkills,
-                  isCompact: isCompact,
+                  skills: profile.teachingSkillModels,
+                  isTeaching: true,
                 ),
               ],
               if (showLearn) ...[
@@ -269,8 +308,8 @@ class DashboardView extends GetView<DashboardController> {
                 _buildSkillSection(
                   title: 'Skills I Want to Learn',
                   emptyText: 'No learning skills added yet.',
-                  skills: profile.learningSkills,
-                  isCompact: isCompact,
+                  skills: profile.learningSkillModels,
+                  isTeaching: false,
                 ),
               ],
             ],
@@ -568,38 +607,64 @@ class DashboardView extends GetView<DashboardController> {
   Widget _buildSkillSection({
     required String title,
     required String emptyText,
-    required List<Map<String, dynamic>> skills,
-    required bool isCompact,
+    required List<SkillModel> skills,
+    required bool isTeaching,
   }) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AppColors.darkPlum,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: AppColors.darkPlum,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => Get.toNamed(
+                AppRoutes.skillsManagement,
+                arguments: {'initialTab': isTeaching ? 0 : 1},
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.royalPlum,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 17),
+              label: const Text(
+                'Manage',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (skills.isEmpty)
-          Text(
-            emptyText,
-            style: const TextStyle(color: AppColors.mutedGrey),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppDecorations.card(radius: 18),
+            child: Text(
+              emptyText,
+              style: const TextStyle(color: AppColors.mutedGrey),
+            ),
           )
         else
-          Wrap(
-            spacing: isCompact ? 8 : 10,
-            runSpacing: isCompact ? 10 : 12,
-            children: skills
-                .map(
-                  (skill) => SkillPillChip(
-                    label: skill['name'] as String? ?? '',
-                    subtitle: skill['level'] as String?,
-                  ),
-                )
-                .toList(),
+          ...skills.map(
+            (skill) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SkillDetailCard(
+                skill: skill,
+                isTeaching: isTeaching,
+                onEdit: () => Get.toNamed(
+                  AppRoutes.skillsManagement,
+                  arguments: {'initialTab': isTeaching ? 0 : 1},
+                ),
+              ),
+            ),
           ),
       ],
     );

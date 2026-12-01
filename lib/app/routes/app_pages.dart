@@ -12,6 +12,8 @@ import '../modules/intro/bindings/intro_binding.dart';
 import '../modules/intro/views/intro_view.dart';
 import '../modules/onboarding/bindings/onboarding_binding.dart';
 import '../modules/onboarding/views/onboarding_view.dart';
+import '../modules/skills/bindings/skills_binding.dart';
+import '../modules/skills/views/skills_management_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
 import 'app_routes.dart';
@@ -95,6 +97,13 @@ class AppPages {
       transition: Transition.fadeIn,
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.skillsManagement,
+      page: () => const SkillsManagementView(),
+      binding: SkillsBinding(),
+      transition: Transition.cupertino,
+      duration: const Duration(milliseconds: 300),
     ),
   ];
 }

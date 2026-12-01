@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:swapistry/app/core/constants/skill_catalog.dart';
 import 'package:swapistry/app/core/theme/app_colors.dart';
 import 'package:swapistry/app/core/theme/app_theme.dart';
+import 'package:swapistry/app/data/models/skill_model.dart';
 import 'package:swapistry/app/data/models/user_model.dart';
 import 'package:swapistry/app/data/services/local_storage_service.dart';
 import 'package:swapistry/app/data/services/location_service.dart';
@@ -16,6 +18,10 @@ import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
 import 'package:swapistry/app/modules/dashboard/widgets/profile_statistics_section.dart';
 import 'package:swapistry/app/modules/intro/controllers/intro_controller.dart';
 import 'package:swapistry/app/modules/intro/views/intro_view.dart';
+import 'package:swapistry/app/modules/skills/controllers/skills_controller.dart';
+import 'package:swapistry/app/modules/skills/views/skills_management_view.dart';
+import 'package:swapistry/app/modules/skills/widgets/skill_detail_card.dart';
+import 'package:swapistry/app/modules/skills/widgets/skill_form_sheet.dart';
 import 'package:swapistry/app/modules/splash/views/splash_view.dart';
 import 'package:swapistry/app/routes/app_pages.dart';
 import 'package:swapistry/app/routes/app_routes.dart';
@@ -209,7 +215,7 @@ void main() {
     expect(find.text('Enter your existing account details'), findsOneWidget);
   });
 
-  testWidgets('IntroView renders first-install walkthrough slides', (
+  testWidgets('IntroView renders first-install walkthrough slides and paginates', (
     WidgetTester tester,
   ) async {
     Get.put(IntroController());
@@ -223,9 +229,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Skip'), findsOneWidget);
-    expect(find.text('Welcome,\nExplorer!'), findsOneWidget);
+    expect(find.text('Everyone Has Something to Teach'), findsOneWidget);
+    expect(
+      find.text('Your knowledge has value. Share it with the world.'),
+      findsOneWidget,
+    );
     expect(find.text('Next'), findsOneWidget);
     expect(find.byType(SvgPicture), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find Your Perfect Learning Match'), findsOneWidget);
+    expect(
+      find.text('The right connection can unlock new possibilities.'),
+      findsOneWidget,
+    );
+    expect(find.text('Next'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Learn More. Grow Together.'), findsOneWidget);
+    expect(
+      find.text('Every skill you share brings you one step forward.'),
+      findsOneWidget,
+    );
+    expect(find.text('Get Started'), findsOneWidget);
   });
 
   testWidgets('SkillPillChip and GradientActionButton render inside GradientShell', (
@@ -539,5 +567,278 @@ void main() {
     expect(find.text('Average Rating'), findsOneWidget);
     expect(find.text('4.9'), findsOneWidget);
     expect(find.text('(9)'), findsOneWidget);
+  });
+
+  test('SkillCatalog and SkillModel support rich skill fields and legacy maps', () {
+    final categoryNames = SkillCatalog.categories.map((c) => c.name).toList();
+    expect(
+      categoryNames,
+      containsAll([
+        'Photography',
+        'Music',
+        'Programming',
+        'Design',
+        'Cooking',
+        'Fitness',
+      ]),
+    );
+
+    final matches = SkillCatalog.search('flutter', category: 'Programming');
+    expect(matches, isNotEmpty);
+    expect(matches.first.name, 'Flutter Development');
+
+    final legacySkill = SkillModel.fromMap({
+      'name': 'Guitar',
+      'level': 'Advanced',
+    });
+    expect(legacySkill.category, 'Music');
+    expect(legacySkill.experience, 'Advanced');
+    expect(legacySkill.teachingMode, 'Both');
+    expect(legacySkill.availability, 'Weekends');
+    expect(legacySkill.sessionDuration, '1 hour');
+
+    const richSkill = SkillModel(
+      id: 'flutter_dev_1',
+      name: 'Flutter Development',
+      category: 'Programming',
+      experience: 'Intermediate',
+      teachingExperience: '1 year',
+      description: 'Flutter app development',
+      teachingMode: 'Both',
+      availability: 'Weekends',
+      sessionDuration: '1 hour',
+      isSuggested: true,
+    );
+    final restored = SkillModel.fromMap(richSkill.toMap());
+    expect(restored.id, 'flutter_dev_1');
+    expect(restored.name, 'Flutter Development');
+    expect(restored.category, 'Programming');
+    expect(restored.experience, 'Intermediate');
+    expect(restored.teachingExperience, '1 year');
+    expect(restored.description, 'Flutter app development');
+    expect(restored.teachingMode, 'Both');
+    expect(restored.availability, 'Weekends');
+    expect(restored.sessionDuration, '1 hour');
+    expect(restored.isSuggested, isTrue);
+
+    expect(
+      AppPages.routes.map((p) => p.name),
+      contains(AppRoutes.skillsManagement),
+    );
+  });
+
+  testWidgets('SkillDetailCard displays all 8 skill fields', (
+    WidgetTester tester,
+  ) async {
+    const skill = SkillModel(
+      id: 's1',
+      name: 'Flutter Development',
+      category: 'Programming',
+      experience: 'Intermediate',
+      teachingExperience: '1 year',
+      description: 'Flutter app development',
+      teachingMode: 'Both',
+      availability: 'Weekends',
+      sessionDuration: '1 hour',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: SkillDetailCard(
+              skill: skill,
+              isTeaching: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Flutter Development'), findsOneWidget);
+    expect(find.text('Programming'), findsOneWidget);
+    expect(find.text('Flutter app development'), findsOneWidget);
+    expect(find.text('Experience: Intermediate'), findsOneWidget);
+    expect(find.text('Teaching: 1 year'), findsOneWidget);
+    expect(find.text('Mode: Both'), findsOneWidget);
+    expect(find.text('Availability: Weekends'), findsOneWidget);
+    expect(find.text('Duration: 1 hour'), findsOneWidget);
+  });
+
+  testWidgets('SkillFormSheet supports catalog selection and submitting a full skill', (
+    WidgetTester tester,
+  ) async {
+    SkillModel? submittedSkill;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  submittedSkill = await showSkillFormSheet(
+                    context,
+                    isTeaching: true,
+                  );
+                },
+                child: const Text('Open Form'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Form'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Teaching Skill'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Programming').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Flutter Development'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add Skill'));
+    await tester.pumpAndSettle();
+
+    expect(submittedSkill, isNotNull);
+    expect(submittedSkill!.name, 'Flutter Development');
+    expect(submittedSkill!.category, 'Programming');
+    expect(submittedSkill!.experience, 'Intermediate');
+    expect(submittedSkill!.teachingExperience, '1 year');
+    expect(submittedSkill!.description, 'Flutter app development');
+    expect(submittedSkill!.teachingMode, 'Both');
+    expect(submittedSkill!.availability, 'Weekends');
+    expect(submittedSkill!.sessionDuration, '1 hour');
+  });
+
+  testWidgets('SkillsManagementView renders body and bottom bar without overflow on phone', (
+    WidgetTester tester,
+  ) async {
+    final skillsController = SkillsController(autoLoad: false);
+    skillsController.teachingSkills.add(
+      const SkillModel(
+        id: 't1',
+        name: 'Flutter Development',
+        category: 'Programming',
+        experience: 'Intermediate',
+        teachingExperience: '1 year',
+        description: 'Flutter app development',
+        teachingMode: 'Both',
+        availability: 'Weekends',
+        sessionDuration: '1 hour',
+      ),
+    );
+    skillsController.learningSkills.add(
+      const SkillModel(
+        id: 'l1',
+        name: 'Guitar',
+        category: 'Music',
+        experience: 'Beginner',
+        teachingExperience: 'N/A',
+        description: 'Acoustic chords and strumming',
+        teachingMode: 'Online',
+        availability: 'Evenings',
+        sessionDuration: '45 mins',
+      ),
+    );
+    Get.put<SkillsController>(skillsController);
+    addTearDown(() => Get.delete<SkillsController>());
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(360, 640)),
+        child: GetMaterialApp(
+          theme: AppTheme.light,
+          home: const SkillsManagementView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skills Management'), findsOneWidget);
+    expect(find.text('Teaching (1)'), findsOneWidget);
+    expect(find.text('Learning (1)'), findsOneWidget);
+    expect(find.text('Skill Categories'), findsOneWidget);
+    expect(find.text('Flutter Development'), findsOneWidget);
+    expect(find.text('Suggest'), findsOneWidget);
+    expect(find.text('Add Teaching'), findsOneWidget);
+
+    await tester.tap(find.text('Learning (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Guitar'), findsOneWidget);
+    expect(find.text('Add Learning'), findsOneWidget);
+  });
+
+  testWidgets('SkillFormSheet edit mode renders without duplicate fields and saves changes', (
+    WidgetTester tester,
+  ) async {
+    const existing = SkillModel(
+      id: 'legacy_flutter',
+      name: 'Flutter Development',
+      category: 'Programming',
+      experience: 'Intermediate',
+      teachingExperience: '1 year',
+      description: 'Flutter app development',
+      teachingMode: 'Both',
+      availability: 'Weekends',
+      sessionDuration: '1 hour',
+    );
+    SkillModel? updatedSkill;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  updatedSkill = await showSkillFormSheet(
+                    context,
+                    isTeaching: true,
+                    existingSkill: existing,
+                    isEditing: true,
+                  );
+                },
+                child: const Text('Edit'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Skill'), findsOneWidget);
+    expect(find.text('Save Changes'), findsOneWidget);
+    // Ensure no duplicate field labels appear
+    expect(find.text('Teaching Experience *'), findsOneWidget);
+    expect(find.text('Availability *'), findsOneWidget);
+    expect(find.text('Session Duration *'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Online'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Online'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    expect(updatedSkill, isNotNull);
+    expect(updatedSkill!.id, 'legacy_flutter');
+    expect(updatedSkill!.teachingMode, 'Online');
+    expect(updatedSkill!.availability, 'Weekends');
+    expect(updatedSkill!.sessionDuration, '1 hour');
   });
 }

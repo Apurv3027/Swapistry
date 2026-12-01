@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/constants/skill_catalog.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_snackbar.dart';
+import '../../../data/models/skill_model.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/skill_repository.dart';
 import '../../../data/repositories/user_repository.dart';
 import '../../../data/services/cloudinary_service.dart';
 import '../../../data/services/local_storage_service.dart';
@@ -18,6 +21,9 @@ class OnboardingController extends GetxController {
   final AuthRepository _authRepository = Get.find<AuthRepository>();
   final UserRepository _userRepository = Get.find<UserRepository>();
   final CloudinaryService _cloudinaryService = Get.find<CloudinaryService>();
+  final SkillRepository _skillRepository = Get.isRegistered<SkillRepository>()
+      ? Get.find<SkillRepository>()
+      : Get.put<SkillRepository>(SkillRepository());
   final LocationService _locationService = Get.isRegistered<LocationService>()
       ? Get.find<LocationService>()
       : Get.put<LocationService>(LocationService());
@@ -362,10 +368,13 @@ class OnboardingController extends GetxController {
     if (existingIndex >= 0) {
       teachingSkills.removeAt(existingIndex);
     } else {
-      teachingSkills.add({
-        'name': trimmed,
-        'level': selectedTeachingLevel.value,
-      });
+      teachingSkills.add(
+        _buildDefaultSkillMap(
+          trimmed,
+          selectedTeachingLevel.value,
+          isTeaching: true,
+        ),
+      );
     }
   }
 
@@ -377,10 +386,13 @@ class OnboardingController extends GetxController {
       (s) => (s['name'] as String).toLowerCase() == name.toLowerCase(),
     );
     if (!exists) {
-      teachingSkills.add({
-        'name': name,
-        'level': selectedTeachingLevel.value,
-      });
+      teachingSkills.add(
+        _buildDefaultSkillMap(
+          name,
+          selectedTeachingLevel.value,
+          isTeaching: true,
+        ),
+      );
     }
     customTeachingSkillController.clear();
   }
@@ -396,10 +408,13 @@ class OnboardingController extends GetxController {
     if (existingIndex >= 0) {
       learningSkills.removeAt(existingIndex);
     } else {
-      learningSkills.add({
-        'name': trimmed,
-        'level': selectedLearningLevel.value,
-      });
+      learningSkills.add(
+        _buildDefaultSkillMap(
+          trimmed,
+          selectedLearningLevel.value,
+          isTeaching: false,
+        ),
+      );
     }
   }
 
@@ -411,12 +426,72 @@ class OnboardingController extends GetxController {
       (s) => (s['name'] as String).toLowerCase() == name.toLowerCase(),
     );
     if (!exists) {
-      learningSkills.add({
-        'name': name,
-        'level': selectedLearningLevel.value,
-      });
+      learningSkills.add(
+        _buildDefaultSkillMap(
+          name,
+          selectedLearningLevel.value,
+          isTeaching: false,
+        ),
+      );
     }
     customLearningSkillController.clear();
+  }
+
+  void upsertDetailedSkill(SkillModel skill, {required bool isTeaching}) {
+    final list = isTeaching ? teachingSkills : learningSkills;
+    final index = list.indexWhere(
+      (s) =>
+          (s['name'] as String? ?? '').toLowerCase() ==
+          skill.name.trim().toLowerCase(),
+    );
+    if (index >= 0) {
+      list[index] = skill.toMap();
+    } else {
+      list.add(skill.toMap());
+    }
+  }
+
+  Future<SkillSuggestionModel?> suggestNewSkill({
+    required String name,
+    required String category,
+    String description = '',
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return null;
+
+    final suggestion = SkillSuggestionModel(
+      name: trimmed,
+      category: category.trim().isEmpty ? 'Other' : category.trim(),
+      suggestedByUid: _authRepository.currentUser?.uid ?? 'anonymous',
+      description: description.trim(),
+    );
+    await _skillRepository.submitSkillSuggestion(suggestion);
+    return suggestion;
+  }
+
+  Map<String, dynamic> _buildDefaultSkillMap(
+    String name,
+    String experience, {
+    required bool isTeaching,
+  }) {
+    final catalogMatch = SkillCatalog.search(name).where(
+      (item) => item.name.toLowerCase() == name.toLowerCase(),
+    );
+    final description = catalogMatch.isNotEmpty
+        ? catalogMatch.first.defaultDescription
+        : '';
+
+    return SkillModel(
+      id: SkillModel.generateId(name),
+      name: name,
+      category: SkillCatalog.categoryForSkill(name),
+      experience: experience,
+      teachingExperience: isTeaching ? '1 year' : 'N/A',
+      description: description,
+      teachingMode: 'Both',
+      availability: 'Weekends',
+      sessionDuration: '1 hour',
+    ).toMap();
   }
 
   void nextStep() {

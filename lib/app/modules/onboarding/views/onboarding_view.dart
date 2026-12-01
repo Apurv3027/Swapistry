@@ -12,6 +12,7 @@ import '../../../widgets/gradient_shell.dart';
 import '../../../widgets/responsive_layout.dart';
 import '../../../widgets/role_selector_cards.dart';
 import '../../../widgets/skill_pill_chip.dart';
+import '../../skills/widgets/skill_form_sheet.dart';
 import '../controllers/onboarding_controller.dart';
 
 class OnboardingView extends GetView<OnboardingController> {
@@ -228,9 +229,11 @@ class OnboardingView extends GetView<OnboardingController> {
                                 );
                               case 'teach':
                                 return _buildSkillsStep(
+                                  context,
                                   title: 'What Skills Can\nYou Teach?',
                                   subtitle:
                                       'Choose as many skills as you can share — learners will discover you by these.',
+                                  isTeaching: true,
                                   selectedLevel:
                                       controller.selectedTeachingLevel,
                                   customController:
@@ -245,9 +248,11 @@ class OnboardingView extends GetView<OnboardingController> {
                                 );
                               default:
                                 return _buildSkillsStep(
+                                  context,
                                   title: 'What Are Your\nLearning Goals?',
                                   subtitle:
                                       'Choose as many topics as you\'d like — we\'ll use this to personalize your matches.',
+                                  isTeaching: false,
                                   selectedLevel:
                                       controller.selectedLearningLevel,
                                   customController:
@@ -704,9 +709,11 @@ class OnboardingView extends GetView<OnboardingController> {
     );
   }
 
-  Widget _buildSkillsStep({
+  Widget _buildSkillsStep(
+    BuildContext context, {
     required String title,
     required String subtitle,
+    required bool isTeaching,
     required RxString selectedLevel,
     required TextEditingController customController,
     required RxList<Map<String, dynamic>> selectedSkills,
@@ -816,6 +823,30 @@ class OnboardingView extends GetView<OnboardingController> {
                     child: const Text('Add'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final skill = await showSkillFormSheet(
+                      context,
+                      isTeaching: isTeaching,
+                      onSuggestSkill: controller.suggestNewSkill,
+                    );
+                    if (skill != null) {
+                      controller.upsertDetailedSkill(
+                        skill,
+                        isTeaching: isTeaching,
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.tune_rounded, size: 17),
+                  label: const Text(
+                    'Add Detailed Skill / Suggest New',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
             ],
           ),

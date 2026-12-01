@@ -7,4 +7,5 @@ abstract class AppRoutes {
   static const emailVerification = '/email-verification';
   static const onboarding = '/onboarding';
   static const dashboard = '/dashboard';
+  static const skillsManagement = '/skills-management';
 }

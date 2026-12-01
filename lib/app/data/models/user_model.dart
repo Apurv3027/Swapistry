@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'skill_model.dart';
+
 abstract final class UserRoles {
   static const String teacher = 'teacher';
   static const String learner = 'learner';
@@ -184,6 +186,12 @@ class UserModel {
   bool get isLearner => roles.contains(UserRoles.learner);
   bool get isDualRole => isTeacher && isLearner;
   String get roleLabel => UserRoles.labelForRoles(roles);
+
+  List<SkillModel> get teachingSkillModels =>
+      teachingSkills.map(SkillModel.fromMap).toList();
+
+  List<SkillModel> get learningSkillModels =>
+      learningSkills.map(SkillModel.fromMap).toList();
 
   String get city => (location['city'] as String? ?? '').trim();
   String get country => (location['country'] as String? ?? '').trim();

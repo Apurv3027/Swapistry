@@ -1,43 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" fill="none">
-  <!-- Soft organic backdrop -->
-  <path d="M44 134C32 104 54 68 88 64C108 62 120 34 152 30C190 25 224 58 222 104C220 148 188 176 144 178C96 180 56 164 44 134Z" fill="#E9DFD5"/>
-  <!-- Floating dark cloud -->
-  <path d="M56 54C49 54 44 49 44 42C44 36 48 31 54 30C57 22 65 16 74 16C86 16 95 25 96 36C101 37 105 41 105 46C105 51 100 54 94 54H56Z" fill="#321B3B"/>
-  <!-- Circle badge with cloud -->
-  <circle cx="170" cy="64" r="24" fill="#A58BA8"/>
-  <path d="M156 71C152 71 150 68 150 65C150 62 152 59 156 59C158 54 162 51 168 51C174 51 179 56 180 61C183 62 185 64 185 67C185 69 183 71 180 71H156Z" fill="#FFFFFF"/>
-  <!-- Checklist lines -->
-  <rect x="132" y="100" width="14" height="14" rx="3.5" fill="#321B3B"/>
-  <path d="M135.5 107L138 109.5L142.5 104.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="152" y="102" width="38" height="4" rx="2" fill="#291D2D"/>
-  <rect x="152" y="109" width="26" height="3" rx="1.5" fill="#817982"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" fill="none">
+  <!-- Warm cream organic backdrop -->
+  <path d="M34 134C22 92 52 46 106 38C148 32 178 44 206 54C236 64 256 96 246 136C236 174 196 192 138 192C80 192 44 170 34 134Z" fill="#EFE6DA"/>
+  <ellipse cx="140" cy="186" rx="92" ry="8" fill="#E2D5C5"/>
 
-  <rect x="132" y="122" width="14" height="14" rx="3.5" fill="#82958A"/>
-  <rect x="152" y="124" width="36" height="4" rx="2" fill="#49304F"/>
-  <rect x="152" y="131" width="24" height="3" rx="1.5" fill="#A58BA8"/>
+  <!-- Small knowledge-sharing lightbulb & sparkles -->
+  <circle cx="140" cy="40" r="16" fill="#D8B978" opacity="0.26"/>
+  <path d="M140 28C134.5 28 130.5 32 130.5 37C130.5 40.3 132.3 43 135 44.5V47.5H145V44.5C147.7 43 149.5 40.3 149.5 37C149.5 32 145.5 28 140 28Z" fill="#D8B978" stroke="#291D2D" stroke-width="1.6"/>
+  <rect x="136" y="49.5" width="8" height="2.8" rx="1.4" fill="#291D2D"/>
+  <path d="M140 21V24M127 30L129.5 32M153 30L150.5 32" stroke="#E07A48" stroke-width="1.8" stroke-linecap="round"/>
 
-  <rect x="132" y="144" width="14" height="14" rx="3.5" fill="#D8B978"/>
-  <rect x="152" y="146" width="32" height="4" rx="2" fill="#49304F"/>
-  <rect x="152" y="153" width="20" height="3" rx="1.5" fill="#A58BA8"/>
+  <!-- Floating skill icon 1: Code </> (Blue) -->
+  <rect x="34" y="48" width="38" height="32" rx="10" fill="#FFFFFF" stroke="#4A7C9B" stroke-width="2"/>
+  <path d="M46 60L41 64L46 68M60 60L65 64L60 68M55 58L51 70" stroke="#4A7C9B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Raised waving arm -->
-  <path d="M116 144C144 140 176 130 190 100L205 106C190 144 156 164 120 166Z" fill="#321B3B"/>
-  <!-- Waving hand -->
-  <path d="M190 100C188 94 190 82 193 82C195 82 195 90 196 93C197 86 199 78 201 79C203 79 202 89 202 93C204 86 207 80 209 81C211 82 208 91 207 95C210 90 214 86 215 88C217 90 211 99 206 106L190 100Z" fill="#FAF7F2" stroke="#291D2D" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Floating skill icon 2: Design pen/palette (Orange) -->
+  <rect x="208" y="44" width="38" height="32" rx="10" fill="#FFFFFF" stroke="#E07A48" stroke-width="2"/>
+  <path d="M221 67L224 56L234 52L230 62L221 67Z" fill="#E07A48" opacity="0.25" stroke="#E07A48" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="229" cy="59" r="1.6" fill="#E07A48"/>
 
-  <!-- Person torso -->
-  <path d="M40 178C44 146 66 134 90 134C114 134 132 146 136 178H40Z" fill="#321B3B"/>
-  <!-- Neck -->
-  <rect x="82" y="116" width="16" height="22" rx="8" fill="#FAF7F2" stroke="#291D2D" stroke-width="2.2"/>
-  <!-- Face -->
-  <circle cx="90" cy="100" r="20" fill="#FAF7F2" stroke="#291D2D" stroke-width="2.2"/>
-  <!-- Hair -->
-  <path d="M68 96C66 80 80 68 96 71C106 73 114 78 112 86C110 92 100 90 92 91C84 92 78 96 75 102C71 102 68 100 68 96Z" fill="#291D2D"/>
-  <!-- Eyes & smile -->
-  <circle cx="85" cy="99" r="2" fill="#291D2D"/>
-  <circle cx="97" cy="99" r="2" fill="#291D2D"/>
-  <path d="M87 107C90 110 94 110 97 107" stroke="#291D2D" stroke-width="2" stroke-linecap="round"/>
+  <!-- Floating skill icon 3: Music note (Blue/Plum) -->
+  <circle cx="42" cy="112" r="16" fill="#4A7C9B"/>
+  <path d="M45 104V115.5C45 117.2 43.4 118.5 41.5 118.5C39.6 118.5 38 117.2 38 115.5C38 113.8 39.6 112.5 41.5 112.5C42.3 112.5 43 112.7 43.6 113.1V106L49 104.5V113.5C49 115 47.7 116.2 46.1 116.2" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Foreground subtle wave -->
-  <path d="M126 178C140 162 162 162 174 170C186 154 210 156 218 178H126Z" fill="#DCD3E5" opacity="0.8"/>
+  <!-- Floating skill icon 4: Photography camera (Orange) -->
+  <circle cx="238" cy="108" r="16" fill="#E07A48"/>
+  <rect x="229" y="102.5" width="18" height="12" rx="3" fill="#FFFFFF"/>
+  <path d="M234 102.5L235.5 100H240.5L242 102.5" fill="#FFFFFF"/>
+  <circle cx="238" cy="108.5" r="3.4" fill="#E07A48"/>
+
+  <!-- Desk / workspace table -->
+  <rect x="64" y="148" width="152" height="8" rx="4" fill="#321B3B"/>
+  <rect x="82" y="156" width="6" height="28" rx="3" fill="#49304F"/>
+  <rect x="192" y="156" width="6" height="28" rx="3" fill="#49304F"/>
+
+  <!-- Left character explaining -->
+  <path d="M74 148C76 125 90 116 106 116C122 116 132 125 134 148H74Z" fill="#4A7C9B"/>
+  <!-- Explaining arm pointing toward laptop -->
+  <path d="M122 128L142 120" stroke="#4A7C9B" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="144" cy="119" r="4.5" fill="#F5CFB3" stroke="#291D2D" stroke-width="1.6"/>
+  <!-- Head & hair -->
+  <circle cx="104" cy="96" r="16" fill="#F5CFB3" stroke="#291D2D" stroke-width="2"/>
+  <path d="M88 94C88 82 98 76 108 77C117 78 122 84 120 91C114 89 102 88 88 94Z" fill="#291D2D"/>
+  <circle cx="100" cy="96" r="1.6" fill="#291D2D"/>
+  <circle cx="109" cy="96" r="1.6" fill="#291D2D"/>
+  <path d="M101 102C103.5 104.5 107 104.5 109 102" stroke="#291D2D" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Right character collaborating -->
+  <path d="M158 148C160 125 172 116 188 116C204 116 216 125 218 148H158Z" fill="#E07A48"/>
+  <circle cx="188" cy="96" r="16" fill="#F2C3A3" stroke="#291D2D" stroke-width="2"/>
+  <path d="M171 95C171 81 182 74 195 77C204 79 208 88 205 97C202 90 194 86 184 87C178 88 174 91 171 95Z" fill="#291D2D"/>
+  <circle cx="183" cy="96" r="1.6" fill="#291D2D"/>
+  <circle cx="192" cy="96" r="1.6" fill="#291D2D"/>
+  <path d="M184 102C186.5 104.5 190 104.5 192 102" stroke="#291D2D" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Shared laptop in center -->
+  <path d="M124 120H162L157 144H119L124 120Z" fill="#FFFFFF" stroke="#291D2D" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="128" y="126" width="22" height="3.5" rx="1.7" fill="#4A7C9B"/>
+  <rect x="126" y="132.5" width="16" height="3" rx="1.5" fill="#E07A48"/>
+  <rect x="115" y="144" width="48" height="4.5" rx="2.2" fill="#291D2D"/>
+
+  <!-- Small sharing speech bubble -->
+  <rect x="148" y="64" width="34" height="20" rx="8" fill="#FFFFFF" stroke="#4A7C9B" stroke-width="1.8"/>
+  <circle cx="159" cy="74" r="2" fill="#E07A48"/>
+  <circle cx="165" cy="74" r="2" fill="#4A7C9B"/>
+  <circle cx="171" cy="74" r="2" fill="#D8B978"/>
 </svg>

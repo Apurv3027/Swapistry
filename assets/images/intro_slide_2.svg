@@ -1,27 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" fill="none">
-  <!-- Soft organic backdrop -->
-  <path d="M38 128C30 90 58 48 106 42C144 37 166 56 188 58C214 60 232 88 224 124C216 158 184 180 132 180C80 180 46 164 38 128Z" fill="#E9DFD5"/>
-  <!-- Lightbulb skill badge -->
-  <circle cx="182" cy="56" r="24" fill="#D8B978"/>
-  <path d="M182 43C176 43 172 47 172 52C172 55 174 58 176 60V63H188V60C190 58 192 55 192 52C192 47 188 43 182 43Z" fill="#FFFFFF"/>
-  <rect x="177" y="65" width="10" height="3" rx="1.5" fill="#291D2D"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" fill="none">
+  <!-- Soft warm backdrop -->
+  <path d="M34 130C24 88 58 42 114 36C154 32 184 44 214 54C244 64 256 100 244 138C232 176 192 192 136 192C80 192 44 166 34 130Z" fill="#EFE6DA"/>
+  <ellipse cx="140" cy="186" rx="92" ry="8" fill="#E2D5C5"/>
 
-  <!-- Skill card left -->
-  <rect x="44" y="62" width="84" height="58" rx="12" fill="#FFFFFF" stroke="#A58BA8" stroke-width="2"/>
-  <circle cx="62" cy="82" r="8" fill="#321B3B"/>
-  <rect x="76" y="77" width="38" height="4.5" rx="2.2" fill="#291D2D"/>
-  <rect x="76" y="85" width="26" height="3.5" rx="1.7" fill="#817982"/>
-  <rect x="54" y="99" width="60" height="8" rx="4" fill="#DCD3E5"/>
+  <!-- Connection lines between floating skill icons -->
+  <path d="M62 56C96 36 184 36 218 56" stroke="#A58BA8" stroke-width="2" stroke-dasharray="5 5"/>
+  <path d="M74 102L140 72L206 102" stroke="#4A7C9B" stroke-width="2" stroke-dasharray="4 4"/>
 
-  <!-- Skill exchange arrows -->
-  <path d="M96 142H164" stroke="#321B3B" stroke-width="3" stroke-linecap="round"/>
-  <path d="M156 134L165 142L156 150" stroke="#321B3B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M164 158H96" stroke="#C98262" stroke-width="3" stroke-linecap="round"/>
-  <path d="M104 150L95 158L104 166" stroke="#C98262" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Floating skill icon badges -->
+  <circle cx="60" cy="58" r="15" fill="#FFFFFF" stroke="#E07A48" stroke-width="2"/>
+  <path d="M55 62L57.5 54L64.5 51.5L62 58.5L55 62Z" fill="#E07A48"/>
 
-  <!-- Second card bottom right -->
-  <rect x="134" y="96" width="80" height="36" rx="10" fill="#49304F"/>
-  <circle cx="152" cy="114" r="7" fill="#FFFFFF"/>
-  <rect x="165" y="109" width="36" height="4" rx="2" fill="#FFFFFF"/>
-  <rect x="165" y="117" width="24" height="3" rx="1.5" fill="#DCD3E5"/>
+  <circle cx="220" cy="58" r="15" fill="#FFFFFF" stroke="#4A7C9B" stroke-width="2"/>
+  <path d="M216 55L212.5 58L216 61M224 55L227.5 58L224 61M221.5 53.5L218.5 62.5" stroke="#4A7C9B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Floating matching cards -->
+  <rect x="96" y="48" width="88" height="44" rx="12" fill="#FFFFFF" stroke="#321B3B" stroke-width="2"/>
+  <circle cx="114" cy="64" r="7" fill="#E07A48"/>
+  <circle cx="166" cy="64" r="7" fill="#4A7C9B"/>
+  <!-- Exchange arrows inside matching card -->
+  <path d="M126 61H154" stroke="#321B3B" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M149 57.5L154.5 61L149 64.5" stroke="#321B3B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M154 68H126" stroke="#E07A48" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M131 64.5L125.5 68L131 71.5" stroke="#E07A48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="112" y="79" width="56" height="5" rx="2.5" fill="#DCD3E5"/>
+
+  <!-- Subtle exchange arrows between characters -->
+  <path d="M114 126C128 118 152 118 166 126" stroke="#4A7C9B" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M161 120L167 126L159 128" stroke="#4A7C9B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M166 142C152 150 128 150 114 142" stroke="#E07A48" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M119 148L113 142L121 140" stroke="#E07A48" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Left character holding design tablet -->
+  <path d="M46 184C48 150 62 138 80 138C98 138 110 150 112 184H46Z" fill="#321B3B"/>
+  <circle cx="79" cy="116" r="16" fill="#F5CFB3" stroke="#291D2D" stroke-width="2"/>
+  <path d="M63 114C63 102 74 96 85 98C94 100 97 107 95 115C89 110 76 110 63 114Z" fill="#291D2D"/>
+  <circle cx="75" cy="116" r="1.6" fill="#291D2D"/>
+  <circle cx="84" cy="116" r="1.6" fill="#291D2D"/>
+  <path d="M76 122C78.5 124.5 82 124.5 84 122" stroke="#291D2D" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Design tablet -->
+  <rect x="86" y="144" width="32" height="24" rx="4" fill="#FFFFFF" stroke="#291D2D" stroke-width="2"/>
+  <rect x="91" y="149" width="12" height="8" rx="2" fill="#D8B978"/>
+  <circle cx="110" cy="153" r="3.5" fill="#E07A48"/>
+  <rect x="91" y="160" width="22" height="3" rx="1.5" fill="#DCD3E5"/>
+
+  <!-- Right character using laptop -->
+  <path d="M168 184C170 150 182 138 200 138C218 138 232 150 234 184H168Z" fill="#4A7C9B"/>
+  <circle cx="201" cy="116" r="16" fill="#F2C3A3" stroke="#291D2D" stroke-width="2"/>
+  <path d="M185 115C185 101 196 96 208 98C217 100 220 109 217 118C212 111 200 109 185 115Z" fill="#291D2D"/>
+  <circle cx="196" cy="116" r="1.6" fill="#291D2D"/>
+  <circle cx="205" cy="116" r="1.6" fill="#291D2D"/>
+  <path d="M197 122C199.5 124.5 203 124.5 205 122" stroke="#291D2D" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Laptop -->
+  <path d="M158 144H188L192 166H162L158 144Z" fill="#FFFFFF" stroke="#291D2D" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="165" y="150" width="16" height="3" rx="1.5" fill="#4A7C9B"/>
+  <rect x="167" y="156" width="12" height="3" rx="1.5" fill="#D8B978"/>
+  <rect x="152" y="166" width="42" height="4" rx="2" fill="#291D2D"/>
 </svg>
