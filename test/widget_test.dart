@@ -1,30 +1,844 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:swapistry/main.dart';
+import 'package:swapistry/app/core/constants/skill_catalog.dart';
+import 'package:swapistry/app/core/theme/app_colors.dart';
+import 'package:swapistry/app/core/theme/app_theme.dart';
+import 'package:swapistry/app/data/models/skill_model.dart';
+import 'package:swapistry/app/data/models/user_model.dart';
+import 'package:swapistry/app/data/services/local_storage_service.dart';
+import 'package:swapistry/app/data/services/location_service.dart';
+import 'package:swapistry/app/modules/auth/widgets/auth_primary_button.dart';
+import 'package:swapistry/app/modules/auth/widgets/auth_scaffold.dart';
+import 'package:swapistry/app/modules/auth/widgets/auth_text_field.dart';
+import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
+import 'package:swapistry/app/modules/dashboard/widgets/profile_statistics_section.dart';
+import 'package:swapistry/app/modules/intro/controllers/intro_controller.dart';
+import 'package:swapistry/app/modules/intro/views/intro_view.dart';
+import 'package:swapistry/app/modules/skills/controllers/skills_controller.dart';
+import 'package:swapistry/app/modules/skills/views/skills_management_view.dart';
+import 'package:swapistry/app/modules/skills/widgets/skill_detail_card.dart';
+import 'package:swapistry/app/modules/skills/widgets/skill_form_sheet.dart';
+import 'package:swapistry/app/modules/splash/views/splash_view.dart';
+import 'package:swapistry/app/routes/app_pages.dart';
+import 'package:swapistry/app/routes/app_routes.dart';
+import 'package:swapistry/app/widgets/confirm_logout_dialog.dart';
+import 'package:swapistry/app/widgets/gradient_shell.dart';
+import 'package:swapistry/app/widgets/responsive_layout.dart';
+import 'package:swapistry/app/widgets/role_selector_cards.dart';
+import 'package:swapistry/app/widgets/skill_pill_chip.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('AuthTextField renders label, hint, and validates input', (
+    WidgetTester tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    final formKey = GlobalKey<FormState>();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Form(
+            key: formKey,
+            child: AuthTextField(
+              controller: controller,
+              label: 'Email Address',
+              hint: 'Enter your email',
+              prefixIcon: Icons.email_outlined,
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Email is required';
+                }
+                return null;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    expect(find.text('Email Address'), findsOneWidget);
+    expect(find.text('Enter your email'), findsOneWidget);
+    expect(find.byIcon(Icons.email_outlined), findsOneWidget);
+
+    expect(formKey.currentState!.validate(), isFalse);
+    await tester.pump();
+    expect(find.text('Email is required'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), 'user@example.com');
+    expect(formKey.currentState!.validate(), isTrue);
+  });
+
+  test('LocalStorageService stores onboarding completion per user', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final storage = LocalStorageService(prefs);
+
+    expect(storage.isOnboardingCompleted('uid_1'), isFalse);
+    expect(storage.hasSeenIntro, isFalse);
+
+    await storage.setOnboardingCompleted('uid_1', true);
+    await storage.setLastLoginEmail('user@example.com');
+    await storage.setHasSeenIntro(true);
+
+    expect(storage.isOnboardingCompleted('uid_1'), isTrue);
+    expect(storage.isOnboardingCompleted('uid_2'), isFalse);
+    expect(storage.lastLoginEmail, 'user@example.com');
+    expect(storage.hasSeenIntro, isTrue);
+  });
+
+  test('UserModel preserves Cloudinary fields and defaults', () {
+    final user = UserModel(
+      uid: 'u123',
+      fullName: 'Test User',
+      email: 'test@example.com',
+      authProvider: 'email',
+      profileImageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/a.jpg',
+      profileImagePublicId: 'swapistry/profiles/u123/a',
+    );
+
+    final restored = UserModel.fromMap(user.toMap());
+
+    expect(restored.uid, 'u123');
+    expect(restored.credits, 100);
+    expect(
+      restored.profileImageUrl,
+      'https://res.cloudinary.com/demo/image/upload/v1/a.jpg',
+    );
+    expect(restored.profileImagePublicId, 'swapistry/profiles/u123/a');
+  });
+
+  test('AppPages registers splash, auth, onboarding, and dashboard routes', () {
+    final registeredNames = AppPages.routes.map((page) => page.name).toSet();
+
+    expect(
+      registeredNames,
+      containsAll([
+        AppRoutes.splash,
+        AppRoutes.intro,
+        AppRoutes.login,
+        AppRoutes.register,
+        AppRoutes.forgotPassword,
+        AppRoutes.emailVerification,
+        AppRoutes.onboarding,
+        AppRoutes.dashboard,
+      ]),
+    );
+
+    for (final page in AppPages.routes) {
+      expect(page.transition, isNotNull);
+      expect(page.transitionDuration, isNotNull);
+    }
+  });
+
+  testWidgets('confirmAndLogout prompts before calling onConfirm', (
+    WidgetTester tester,
+  ) async {
+    var loggedOut = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => confirmAndLogout(context, () async {
+                loggedOut = true;
+              }),
+              child: const Text('Open Logout'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Logout'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm Logout'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(loggedOut, isFalse);
+
+    await tester.tap(find.text('Open Logout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logout'));
+    await tester.pumpAndSettle();
+    expect(loggedOut, isTrue);
+  });
+
+  testWidgets('GoogleSignInButton renders SVG icon and triggers callback', (
+    WidgetTester tester,
+  ) async {
+    var tapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GoogleSignInButton(
+            label: 'Continue with Google',
+            onPressed: () {
+              tapped = true;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+
+    await tester.tap(find.text('Continue with Google'));
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('AuthScaffold and AuthPrimaryButton render without overflow', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AuthScaffold(
+          headerSubtitle: 'Welcome',
+          headerTitle: 'Log in',
+          cardSubtitle: 'Enter your existing account details',
+          child: AuthPrimaryButton(label: 'Log in', onPressed: () {}),
+        ),
+      ),
+    );
+
+    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('Log in'), findsNWidgets(2));
+    expect(find.text('Enter your existing account details'), findsOneWidget);
+  });
+
+  testWidgets('IntroView renders first-install walkthrough slides and paginates', (
+    WidgetTester tester,
+  ) async {
+    Get.put(IntroController());
+    addTearDown(() => Get.delete<IntroController>());
+
+    await tester.pumpWidget(
+      const GetMaterialApp(
+        home: IntroView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skip'), findsOneWidget);
+    expect(find.text('Everyone Has Something to Teach'), findsOneWidget);
+    expect(
+      find.text('Your knowledge has value. Share it with the world.'),
+      findsOneWidget,
+    );
+    expect(find.text('Next'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find Your Perfect Learning Match'), findsOneWidget);
+    expect(
+      find.text('The right connection can unlock new possibilities.'),
+      findsOneWidget,
+    );
+    expect(find.text('Next'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Learn More. Grow Together.'), findsOneWidget);
+    expect(
+      find.text('Every skill you share brings you one step forward.'),
+      findsOneWidget,
+    );
+    expect(find.text('Get Started'), findsOneWidget);
+  });
+
+  testWidgets('SkillPillChip and GradientActionButton render inside GradientShell', (
+    WidgetTester tester,
+  ) async {
+    var tapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GradientShell(
+            child: Column(
+              children: [
+                SkillPillChip(
+                  label: 'Flutter',
+                  selected: true,
+                  onTap: () {
+                    tapped = true;
+                  },
+                ),
+                GradientActionButton(
+                  label: 'Next',
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Flutter'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+
+    await tester.tap(find.text('Flutter'));
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('SkillPillChip and ResponsiveCenter adapt to narrow and tablet widths', (
+    WidgetTester tester,
+  ) async {
+    expect(ResponsiveBreakpoints.horizontalPadding(320), 16);
+    expect(ResponsiveBreakpoints.horizontalPadding(400), 24);
+    expect(ResponsiveBreakpoints.horizontalPadding(800), 32);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            viewInsets: EdgeInsets.only(bottom: 260),
+          ),
+          child: Scaffold(
+            body: GradientShell(
+              child: SingleChildScrollView(
+                child: ResponsiveCenter(
+                  maxWidth: 560,
+                  child: Column(
+                    children: [
+                      SkillPillChip(
+                        label: 'Very Long Custom Skill Exchange Topic Name',
+                        subtitle: 'Intermediate',
+                        selected: true,
+                        onDelete: () {},
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Very Long Custom Skill Exchange Topic Name · Intermediate'),
+      findsOneWidget,
+    );
+  });
+
+  test('UserModel defaults to Teacher + Learner roles and supports switching', () {
+    final user = UserModel(
+      uid: 'u_role',
+      fullName: 'Role Tester',
+      email: 'role@example.com',
+      authProvider: 'email',
+    );
+
+    expect(user.roles, UserRoles.defaultRoles);
+    expect(user.activeRole, UserRoles.both);
+    expect(user.isTeacher, isTrue);
+    expect(user.isLearner, isTrue);
+    expect(user.roleLabel, 'Teacher + Learner');
+
+    final teacherOnly = user.copyWith(
+      roles: const [UserRoles.teacher],
+      activeRole: UserRoles.both,
+    );
+    expect(teacherOnly.activeRole, UserRoles.teacher);
+    expect(teacherOnly.roleLabel, 'Teacher');
+
+    final restored = UserModel.fromMap(user.toMap());
+    expect(restored.roles, UserRoles.defaultRoles);
+    expect(restored.activeRole, UserRoles.both);
+  });
+
+  testWidgets('RoleSelectionTile renders and toggles role selection', (
+    WidgetTester tester,
+  ) async {
+    var selected = true;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => RoleSelectionTile(
+              role: RoleMetadata.teacher,
+              selected: selected,
+              onTap: () {
+                setState(() => selected = !selected);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Teacher'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+
+    await tester.tap(find.text('Teacher'));
+    await tester.pumpAndSettle();
+    expect(selected, isFalse);
+    expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsOneWidget);
+  });
+
+  test('AppColors and AppTheme apply Warm Plum & Champagne palette', () {
+    expect(AppColors.royalPlum, const Color(0xFF321B3B));
+    expect(AppColors.softIvory, const Color(0xFFFAF7F2));
+    expect(AppColors.pureWhite, const Color(0xFFFFFFFF));
+    expect(AppColors.mutedPlum, const Color(0xFF49304F));
+    expect(AppColors.paleLavender, const Color(0xFFDCD3E5));
+    expect(AppColors.champagneGold, const Color(0xFFD8B978));
+    expect(AppColors.terracotta, const Color(0xFFC98262));
+    expect(AppColors.sageGreen, const Color(0xFF82958A));
+    expect(AppColors.darkPlum, const Color(0xFF291D2D));
+    expect(AppColors.mutedGrey, const Color(0xFF817982));
+    expect(AppColors.warmBeige, const Color(0xFFE9DFD5));
+
+    final theme = AppTheme.light;
+    expect(theme.scaffoldBackgroundColor, AppColors.softIvory);
+    expect(theme.colorScheme.primary, AppColors.royalPlum);
+    expect(theme.colorScheme.secondary, AppColors.mutedPlum);
+    expect(theme.colorScheme.surface, AppColors.pureWhite);
+    expect(theme.colorScheme.onSurface, AppColors.darkPlum);
+    expect(theme.colorScheme.outline, AppColors.warmBeige);
+    expect(theme.chipTheme.selectedColor, AppColors.paleLavender);
+  });
+
+  testWidgets('SplashView renders Swapistry branding and progress indicator', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SplashView(),
+      ),
+    );
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Swapistry'), findsOneWidget);
+    expect(find.text('Exchange Skills. Expand Horizons.'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  test('UserModel.buildLocationMap and getters normalize location data', () {
+    final locationMap = UserModel.buildLocationMap(
+      city: '  Ahmedabad ',
+      country: ' India ',
+      countryCode: 'in',
+      latitude: 23.0225,
+      longitude: 72.5714,
+    );
+
+    expect(locationMap['city'], 'Ahmedabad');
+    expect(locationMap['country'], 'India');
+    expect(locationMap['cityNormalized'], 'ahmedabad');
+    expect(locationMap['countryNormalized'], 'india');
+    expect(locationMap['countryCode'], 'IN');
+    expect(locationMap['latitude'], 23.0225);
+    expect(locationMap['longitude'], 72.5714);
+
+    final user = UserModel(
+      uid: 'u_loc',
+      fullName: 'Location Tester',
+      email: 'loc@example.com',
+      authProvider: 'email',
+      location: locationMap,
+    );
+
+    expect(user.city, 'Ahmedabad');
+    expect(user.country, 'India');
+    expect(user.countryCode, 'IN');
+    expect(user.locationDisplay, 'Ahmedabad, India');
+  });
+
+  test('LocationService.parseNominatimAddress handles city and town fallbacks', () {
+    final cityAddress = LocationService.parseNominatimAddress({
+      'city': 'Ahmedabad',
+      'state': 'Gujarat',
+      'country': 'India',
+      'country_code': 'in',
+    });
+    expect(cityAddress.city, 'Ahmedabad');
+    expect(cityAddress.state, 'Gujarat');
+    expect(cityAddress.country, 'India');
+    expect(cityAddress.countryCode, 'IN');
+
+    final townAddress = LocationService.parseNominatimAddress({
+      'town': 'Palo Alto',
+      'state': 'California',
+      'country': 'United States',
+      'country_code': 'us',
+    });
+    expect(townAddress.city, 'Palo Alto');
+    expect(townAddress.countryCode, 'US');
+
+    const suggestion = LocationSuggestion(
+      city: 'Singapore',
+      state: 'Singapore',
+      country: 'Singapore',
+      countryCode: 'SG',
+    );
+    expect(suggestion.displayLabel, 'Singapore, Singapore');
+  });
+
+  test('ProfileStatistics parses, clamps, and formats dynamic values', () {
+    final defaults = ProfileStatistics.fromMap(null);
+    expect(defaults.totalSessionsCompleted, 0);
+    expect(defaults.formattedHoursTaught, '0h');
+    expect(defaults.formattedHoursLearned, '0h');
+    expect(defaults.creditsEarned, 0);
+    expect(defaults.creditsSpent, 0);
+    expect(defaults.formattedRating, '0.0');
+
+    final user = UserModel.fromMap({
+      'uid': 'u_stats',
+      'fullName': 'Stats User',
+      'email': 'stats@example.com',
+      'authProvider': 'email',
+      'statistics': {
+        'totalSessionsCompleted': 14,
+        'totalHoursTaught': 18.5,
+        'totalHoursLearned': 9,
+        'creditsEarned': 240,
+        'creditsSpent': 110,
+        'averageRating': 4.85,
+        'ratingCount': 12,
+      },
+    });
+
+    expect(user.statistics.totalSessionsCompleted, 14);
+    expect(user.statistics.formattedHoursTaught, '18.5h');
+    expect(user.statistics.formattedHoursLearned, '9h');
+    expect(user.statistics.creditsEarned, 240);
+    expect(user.statistics.creditsSpent, 110);
+    expect(user.statistics.formattedRating, '4.8');
+    expect(user.statistics.ratingCount, 12);
+
+    final serialized = UserModel.fromMap(user.toMap());
+    expect(serialized.statistics.totalSessionsCompleted, 14);
+    expect(serialized.statistics.creditsEarned, 240);
+  });
+
+  testWidgets('ProfileStatisticsSection displays all 6 statistics dynamically', (
+    WidgetTester tester,
+  ) async {
+    const stats = ProfileStatistics(
+      totalSessionsCompleted: 12,
+      totalHoursTaught: 16.5,
+      totalHoursLearned: 8.0,
+      creditsEarned: 180,
+      creditsSpent: 75,
+      averageRating: 4.9,
+      ratingCount: 9,
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: EdgeInsets.all(16),
+            child: ProfileStatisticsSection(statistics: stats),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Profile Statistics'), findsOneWidget);
+    expect(find.text('Sessions Completed'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('Hours Taught'), findsOneWidget);
+    expect(find.text('16.5h'), findsOneWidget);
+    expect(find.text('Hours Learned'), findsOneWidget);
+    expect(find.text('8h'), findsOneWidget);
+    expect(find.text('Credits Earned'), findsOneWidget);
+    expect(find.text('180'), findsOneWidget);
+    expect(find.text('Credits Spent'), findsOneWidget);
+    expect(find.text('75'), findsOneWidget);
+    expect(find.text('Average Rating'), findsOneWidget);
+    expect(find.text('4.9'), findsOneWidget);
+    expect(find.text('(9)'), findsOneWidget);
+  });
+
+  test('SkillCatalog and SkillModel support rich skill fields and legacy maps', () {
+    final categoryNames = SkillCatalog.categories.map((c) => c.name).toList();
+    expect(
+      categoryNames,
+      containsAll([
+        'Photography',
+        'Music',
+        'Programming',
+        'Design',
+        'Cooking',
+        'Fitness',
+      ]),
+    );
+
+    final matches = SkillCatalog.search('flutter', category: 'Programming');
+    expect(matches, isNotEmpty);
+    expect(matches.first.name, 'Flutter Development');
+
+    final legacySkill = SkillModel.fromMap({
+      'name': 'Guitar',
+      'level': 'Advanced',
+    });
+    expect(legacySkill.category, 'Music');
+    expect(legacySkill.experience, 'Advanced');
+    expect(legacySkill.teachingMode, 'Both');
+    expect(legacySkill.availability, 'Weekends');
+    expect(legacySkill.sessionDuration, '1 hour');
+
+    const richSkill = SkillModel(
+      id: 'flutter_dev_1',
+      name: 'Flutter Development',
+      category: 'Programming',
+      experience: 'Intermediate',
+      teachingExperience: '1 year',
+      description: 'Flutter app development',
+      teachingMode: 'Both',
+      availability: 'Weekends',
+      sessionDuration: '1 hour',
+      isSuggested: true,
+    );
+    final restored = SkillModel.fromMap(richSkill.toMap());
+    expect(restored.id, 'flutter_dev_1');
+    expect(restored.name, 'Flutter Development');
+    expect(restored.category, 'Programming');
+    expect(restored.experience, 'Intermediate');
+    expect(restored.teachingExperience, '1 year');
+    expect(restored.description, 'Flutter app development');
+    expect(restored.teachingMode, 'Both');
+    expect(restored.availability, 'Weekends');
+    expect(restored.sessionDuration, '1 hour');
+    expect(restored.isSuggested, isTrue);
+
+    expect(
+      AppPages.routes.map((p) => p.name),
+      contains(AppRoutes.skillsManagement),
+    );
+  });
+
+  testWidgets('SkillDetailCard displays all 8 skill fields', (
+    WidgetTester tester,
+  ) async {
+    const skill = SkillModel(
+      id: 's1',
+      name: 'Flutter Development',
+      category: 'Programming',
+      experience: 'Intermediate',
+      teachingExperience: '1 year',
+      description: 'Flutter app development',
+      teachingMode: 'Both',
+      availability: 'Weekends',
+      sessionDuration: '1 hour',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: SkillDetailCard(
+              skill: skill,
+              isTeaching: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Flutter Development'), findsOneWidget);
+    expect(find.text('Programming'), findsOneWidget);
+    expect(find.text('Flutter app development'), findsOneWidget);
+    expect(find.text('Experience: Intermediate'), findsOneWidget);
+    expect(find.text('Teaching: 1 year'), findsOneWidget);
+    expect(find.text('Mode: Both'), findsOneWidget);
+    expect(find.text('Availability: Weekends'), findsOneWidget);
+    expect(find.text('Duration: 1 hour'), findsOneWidget);
+  });
+
+  testWidgets('SkillFormSheet supports catalog selection and submitting a full skill', (
+    WidgetTester tester,
+  ) async {
+    SkillModel? submittedSkill;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  submittedSkill = await showSkillFormSheet(
+                    context,
+                    isTeaching: true,
+                  );
+                },
+                child: const Text('Open Form'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Form'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Teaching Skill'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Programming').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Flutter Development'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add Skill'));
+    await tester.pumpAndSettle();
+
+    expect(submittedSkill, isNotNull);
+    expect(submittedSkill!.name, 'Flutter Development');
+    expect(submittedSkill!.category, 'Programming');
+    expect(submittedSkill!.experience, 'Intermediate');
+    expect(submittedSkill!.teachingExperience, '1 year');
+    expect(submittedSkill!.description, 'Flutter app development');
+    expect(submittedSkill!.teachingMode, 'Both');
+    expect(submittedSkill!.availability, 'Weekends');
+    expect(submittedSkill!.sessionDuration, '1 hour');
+  });
+
+  testWidgets('SkillsManagementView renders body and bottom bar without overflow on phone', (
+    WidgetTester tester,
+  ) async {
+    final skillsController = SkillsController(autoLoad: false);
+    skillsController.teachingSkills.add(
+      const SkillModel(
+        id: 't1',
+        name: 'Flutter Development',
+        category: 'Programming',
+        experience: 'Intermediate',
+        teachingExperience: '1 year',
+        description: 'Flutter app development',
+        teachingMode: 'Both',
+        availability: 'Weekends',
+        sessionDuration: '1 hour',
+      ),
+    );
+    skillsController.learningSkills.add(
+      const SkillModel(
+        id: 'l1',
+        name: 'Guitar',
+        category: 'Music',
+        experience: 'Beginner',
+        teachingExperience: 'N/A',
+        description: 'Acoustic chords and strumming',
+        teachingMode: 'Online',
+        availability: 'Evenings',
+        sessionDuration: '45 mins',
+      ),
+    );
+    Get.put<SkillsController>(skillsController);
+    addTearDown(() => Get.delete<SkillsController>());
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(360, 640)),
+        child: GetMaterialApp(
+          theme: AppTheme.light,
+          home: const SkillsManagementView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skills Management'), findsOneWidget);
+    expect(find.text('Teaching (1)'), findsOneWidget);
+    expect(find.text('Learning (1)'), findsOneWidget);
+    expect(find.text('Skill Categories'), findsOneWidget);
+    expect(find.text('Flutter Development'), findsOneWidget);
+    expect(find.text('Suggest'), findsOneWidget);
+    expect(find.text('Add Teaching'), findsOneWidget);
+
+    await tester.tap(find.text('Learning (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Guitar'), findsOneWidget);
+    expect(find.text('Add Learning'), findsOneWidget);
+  });
+
+  testWidgets('SkillFormSheet edit mode renders without duplicate fields and saves changes', (
+    WidgetTester tester,
+  ) async {
+    const existing = SkillModel(
+      id: 'legacy_flutter',
+      name: 'Flutter Development',
+      category: 'Programming',
+      experience: 'Intermediate',
+      teachingExperience: '1 year',
+      description: 'Flutter app development',
+      teachingMode: 'Both',
+      availability: 'Weekends',
+      sessionDuration: '1 hour',
+    );
+    SkillModel? updatedSkill;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  updatedSkill = await showSkillFormSheet(
+                    context,
+                    isTeaching: true,
+                    existingSkill: existing,
+                    isEditing: true,
+                  );
+                },
+                child: const Text('Edit'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Skill'), findsOneWidget);
+    expect(find.text('Save Changes'), findsOneWidget);
+    // Ensure no duplicate field labels appear
+    expect(find.text('Teaching Experience *'), findsOneWidget);
+    expect(find.text('Availability *'), findsOneWidget);
+    expect(find.text('Session Duration *'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Online'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Online'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    expect(updatedSkill, isNotNull);
+    expect(updatedSkill!.id, 'legacy_flutter');
+    expect(updatedSkill!.teachingMode, 'Online');
+    expect(updatedSkill!.availability, 'Weekends');
+    expect(updatedSkill!.sessionDuration, '1 hour');
   });
 }

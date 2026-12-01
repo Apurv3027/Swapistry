@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" fill="none">
+  <!-- Soft warm backdrop -->
+  <path d="M32 132C22 90 54 44 110 38C154 33 190 42 220 56C248 68 258 104 244 142C230 178 190 192 136 192C78 192 42 168 32 132Z" fill="#EFE6DA"/>
+  <ellipse cx="140" cy="186" rx="96" ry="8" fill="#E2D5C5"/>
+
+  <!-- Floating credit coins (Gold) -->
+  <circle cx="62" cy="54" r="14" fill="#D8B978" stroke="#291D2D" stroke-width="1.8"/>
+  <circle cx="62" cy="54" r="8" fill="#FAF7F2" opacity="0.55"/>
+  <path d="M62 49L63.5 52.5L67 54L63.5 55.5L62 59L60.5 55.5L57 54L60.5 52.5L62 49Z" fill="#321B3B"/>
+
+  <circle cx="218" cy="52" r="12" fill="#D8B978" stroke="#291D2D" stroke-width="1.8"/>
+  <path d="M218 47.5L219.2 50.8L222.5 52L219.2 53.2L218 56.5L216.8 53.2L213.5 52L216.8 50.8L218 47.5Z" fill="#321B3B"/>
+
+  <!-- Achievement badge (Blue + Gold) -->
+  <circle cx="140" cy="38" r="15" fill="#4A7C9B" stroke="#FFFFFF" stroke-width="2"/>
+  <path d="M135 50L132 61L140 57L148 61L145 50" fill="#4A7C9B"/>
+  <path d="M140 31L142 35.5L147 36L143.2 39.2L144.3 44L140 41.4L135.7 44L136.8 39.2L133 36L138 35.5L140 31Z" fill="#D8B978"/>
+
+  <!-- Growing plant on left (Soft Green + Terracotta pot) -->
+  <path d="M40 162H62L59 184H43L40 162Z" fill="#C98262" stroke="#291D2D" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M51 162V126" stroke="#6E8F7B" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M51 146C42 146 36 138 38 130C46 130 51 137 51 146Z" fill="#82958A"/>
+  <path d="M51 138C60 138 66 130 64 122C56 122 51 129 51 138Z" fill="#6E8F7B"/>
+  <path d="M51 128C45 122 46 112 52 108C57 114 57 122 51 128Z" fill="#82958A"/>
+
+  <!-- Three celebrating people -->
+  <!-- Person 1 (left) -->
+  <path d="M72 184C74 152 86 142 100 142C114 142 124 152 126 184H72Z" fill="#4A7C9B"/>
+  <path d="M80 146L68 126" stroke="#4A7C9B" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="67" cy="124" r="4" fill="#F5CFB3" stroke="#291D2D" stroke-width="1.5"/>
+  <circle cx="100" cy="122" r="14" fill="#F5CFB3" stroke="#291D2D" stroke-width="2"/>
+  <path d="M86 120C86 110 95 105 104 107C111 108 114 114 113 120C107 115 95 115 86 120Z" fill="#291D2D"/>
+  <circle cx="96" cy="122" r="1.4" fill="#291D2D"/>
+  <circle cx="104" cy="122" r="1.4" fill="#291D2D"/>
+  <path d="M97 127.5C99 129.5 101.5 129.5 103.5 127.5" stroke="#291D2D" stroke-width="1.7" stroke-linecap="round"/>
+
+  <!-- Person 2 (center celebrating with raised arms) -->
+  <path d="M116 184C118 148 130 136 146 136C162 136 174 148 176 184H116Z" fill="#82958A"/>
+  <path d="M124 142L114 118M168 142L178 118" stroke="#82958A" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="113" cy="116" r="4" fill="#F2C3A3" stroke="#291D2D" stroke-width="1.5"/>
+  <circle cx="179" cy="116" r="4" fill="#F2C3A3" stroke="#291D2D" stroke-width="1.5"/>
+  <circle cx="146" cy="114" r="15" fill="#F2C3A3" stroke="#291D2D" stroke-width="2"/>
+  <path d="M131 112C131 101 141 96 151 98C159 100 162 106 160 113C154 108 141 107 131 112Z" fill="#291D2D"/>
+  <circle cx="141" cy="114" r="1.5" fill="#291D2D"/>
+  <circle cx="150" cy="114" r="1.5" fill="#291D2D"/>
+  <path d="M142 120C144.5 122.5 147.5 122.5 150 120" stroke="#291D2D" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Person 3 (right) -->
+  <path d="M168 184C170 154 180 144 194 144C208 144 218 154 220 184H168Z" fill="#321B3B"/>
+  <circle cx="194" cy="124" r="14" fill="#F5CFB3" stroke="#291D2D" stroke-width="2"/>
+  <path d="M180 122C180 111 190 106 200 108C207 110 209 116 207 123C201 118 190 117 180 122Z" fill="#291D2D"/>
+  <circle cx="190" cy="124" r="1.4" fill="#291D2D"/>
+  <circle cx="198" cy="124" r="1.4" fill="#291D2D"/>
+  <path d="M191 129.5C193 131.5 195.5 131.5 197.5 129.5" stroke="#291D2D" stroke-width="1.7" stroke-linecap="round"/>
+
+  <!-- Books, laptop & trophy on right -->
+  <!-- Books stack -->
+  <rect x="210" y="172" width="38" height="10" rx="2.5" fill="#4A7C9B" stroke="#291D2D" stroke-width="1.5"/>
+  <rect x="214" y="163" width="32" height="9" rx="2.5" fill="#82958A" stroke="#291D2D" stroke-width="1.5"/>
+  <!-- Small trophy on books -->
+  <path d="M223 145H237L235 154C234.5 156.5 232.5 158 230 158C227.5 158 225.5 156.5 225 154L223 145Z" fill="#D8B978" stroke="#291D2D" stroke-width="1.6"/>
+  <rect x="228.5" y="158" width="3" height="4" fill="#291D2D"/>
+  <rect x="225" y="161" width="10" height="2.5" rx="1" fill="#D8B978" stroke="#291D2D" stroke-width="1.2"/>
+  <!-- Mini laptop in front -->
+  <path d="M126 168H160L164 182H122L126 168Z" fill="#FFFFFF" stroke="#291D2D" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect x="118" y="182" width="48" height="3.5" rx="1.7" fill="#321B3B"/>
+</svg>
