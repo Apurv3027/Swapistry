@@ -8,7 +8,11 @@ import '../modules/auth/views/login_view.dart';
 import '../modules/auth/views/register_view.dart';
 import '../modules/dashboard/bindings/dashboard_binding.dart';
 import '../modules/dashboard/views/dashboard_view.dart';
+import '../modules/explore/bindings/explore_binding.dart';
+import '../modules/explore/views/explore_view.dart';
 import '../modules/intro/bindings/intro_binding.dart';
+import '../modules/matches/bindings/matches_binding.dart';
+import '../modules/matches/views/matches_view.dart';
 import '../modules/intro/views/intro_view.dart';
 import '../modules/onboarding/bindings/onboarding_binding.dart';
 import '../modules/onboarding/views/onboarding_view.dart';
@@ -96,6 +100,22 @@ class AppPages {
       binding: DashboardBinding(),
       transition: Transition.fadeIn,
       duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.explore,
+      page: () => const ExploreView(),
+      binding: ExploreBinding(),
+      transition: Transition.fadeIn,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.matches,
+      page: () => const MatchesView(),
+      binding: MatchesBinding(),
+      transition: Transition.fadeIn,
+      duration: const Duration(milliseconds: 280),
       curve: Curves.easeOut,
     ),
     _buildPage(

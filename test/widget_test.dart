@@ -15,8 +15,15 @@ import 'package:swapistry/app/modules/auth/widgets/auth_primary_button.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_scaffold.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_text_field.dart';
 import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
+import 'package:swapistry/app/data/models/swap_model.dart';
 import 'package:swapistry/app/modules/dashboard/widgets/profile_statistics_section.dart';
+import 'package:swapistry/app/modules/explore/controllers/explore_controller.dart';
+import 'package:swapistry/app/modules/explore/models/explore_models.dart';
+import 'package:swapistry/app/modules/explore/views/explore_view.dart';
 import 'package:swapistry/app/modules/intro/controllers/intro_controller.dart';
+import 'package:swapistry/app/modules/matches/controllers/matches_controller.dart';
+import 'package:swapistry/app/modules/matches/models/smart_match_model.dart';
+import 'package:swapistry/app/modules/matches/views/matches_view.dart';
 import 'package:swapistry/app/modules/intro/views/intro_view.dart';
 import 'package:swapistry/app/modules/skills/controllers/skills_controller.dart';
 import 'package:swapistry/app/modules/skills/views/skills_management_view.dart';
@@ -840,5 +847,572 @@ void main() {
     expect(updatedSkill!.teachingMode, 'Online');
     expect(updatedSkill!.availability, 'Weekends');
     expect(updatedSkill!.sessionDuration, '1 hour');
+  });
+
+  test('ExploreQueryParser and ExploreEngine filter, match, and sort candidates', () {
+    expect(
+      AppPages.routes.map((p) => p.name),
+      contains(AppRoutes.explore),
+    );
+
+    final parsedNear = ExploreQueryParser.parse('Flutter developers near me');
+    expect(parsedNear.terms, ['flutter']);
+    expect(parsedNear.nearMe, isTrue);
+
+    expect(ExploreQueryParser.parse('UI/UX designers').terms, ['ui/ux']);
+    expect(ExploreQueryParser.parse('People teaching Python').terms, ['python']);
+    expect(ExploreQueryParser.parse('Guitar lessons').terms, ['guitar']);
+    expect(
+      ExploreQueryParser.parse('Photography mentors').terms,
+      ['photography'],
+    );
+
+    final me = UserModel(
+      uid: 'me',
+      fullName: 'Current User',
+      email: 'me@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0225,
+        longitude: 72.5714,
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 'my_t1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Advanced',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'my_l1',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+
+    final nearMentor = UserModel(
+      uid: 'u1',
+      fullName: 'Aarav Patel',
+      email: 'aarav@example.com',
+      authProvider: 'email',
+      createdAt: DateTime(2026, 10, 1),
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0350, // ~1.8 km away
+        longitude: 72.5800,
+      ),
+      statistics: const ProfileStatistics(averageRating: 4.8, ratingCount: 14),
+      teachingSkills: [
+        const SkillModel(
+          id: 's1',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Expert',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+
+    final farMentor = UserModel(
+      uid: 'u2',
+      fullName: 'Maya Rao',
+      email: 'maya@example.com',
+      authProvider: 'email',
+      createdAt: DateTime(2026, 11, 20),
+      location: UserModel.buildLocationMap(
+        city: 'Mumbai',
+        country: 'India',
+        latitude: 19.0760,
+        longitude: 72.8777,
+      ),
+      statistics: const ProfileStatistics(averageRating: 4.9, ratingCount: 20),
+      teachingSkills: [
+        const SkillModel(
+          id: 's2',
+          name: 'Guitar',
+          category: 'Music',
+          experience: 'Intermediate',
+          teachingMode: 'Online',
+          availability: 'Today',
+        ).toMap(),
+      ],
+    );
+
+    final allUsers = [me, nearMentor, farMentor];
+
+    // Best match ranks reciprocal Flutter match first and excludes self
+    final bestMatches = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      sort: ExploreSortOption.bestMatch,
+    );
+    expect(bestMatches.length, 2);
+    expect(bestMatches.first.user.uid, 'u1');
+    expect(bestMatches.first.isReciprocalMatch, isTrue);
+
+    // Distance filter 5 km keeps only nearMentor
+    final within5Km = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      filters: const ExploreFilterState(distanceKm: 5),
+    );
+    expect(within5Km.map((c) => c.user.uid), ['u1']);
+
+    // Rating 4.5+, Session Offline, Category Programming
+    final filteredProgramming = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      filters: const ExploreFilterState(
+        minRating: 4.5,
+        sessionType: 'Offline',
+        category: 'Programming',
+        availability: 'Weekends',
+        experience: 'Expert',
+      ),
+    );
+    expect(filteredProgramming.map((c) => c.user.uid), ['u1']);
+
+    // Highest rated & Recently joined put Maya first
+    final highestRated = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      sort: ExploreSortOption.highestRated,
+    );
+    expect(highestRated.first.user.uid, 'u2');
+
+    final recentlyJoined = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      sort: ExploreSortOption.recentlyJoined,
+    );
+    expect(recentlyJoined.first.user.uid, 'u2');
+
+    // Search "Guitar lessons" finds Maya
+    final guitarSearch = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      query: 'Guitar lessons',
+    );
+    expect(guitarSearch.map((c) => c.user.uid), ['u2']);
+  });
+
+  testWidgets('ExploreView renders search, filters, mentor cards, and detail sheet', (
+    WidgetTester tester,
+  ) async {
+    final exploreController = ExploreController(autoLoad: false);
+    exploreController.currentUser.value = UserModel(
+      uid: 'me',
+      fullName: 'Current User',
+      email: 'me@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+      learningSkills: [
+        const SkillModel(
+          id: 'my_l1',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+    exploreController.allUsers.assignAll([
+      UserModel(
+        uid: 'u1',
+        fullName: 'Aarav Patel',
+        email: 'aarav@example.com',
+        authProvider: 'email',
+        bio: 'Senior mobile engineer passionate about teaching Flutter.',
+        location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+        statistics: const ProfileStatistics(averageRating: 4.8, ratingCount: 10),
+        teachingSkills: [
+          const SkillModel(
+            id: 's1',
+            name: 'Flutter Development',
+            category: 'Programming',
+            experience: 'Expert',
+            teachingExperience: '3+ years',
+            description: 'Flutter app development',
+            teachingMode: 'Both',
+            availability: 'Weekends',
+            sessionDuration: '1 hour',
+          ).toMap(),
+        ],
+      ),
+    ]);
+    Get.put<ExploreController>(exploreController);
+    addTearDown(() => Get.delete<ExploreController>());
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(360, 640)),
+        child: GetMaterialApp(
+          theme: AppTheme.light,
+          home: const ExploreView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Explore Skills'), findsOneWidget);
+    expect(find.text('1 skill partner found'), findsOneWidget);
+    expect(find.text('Aarav Patel'), findsOneWidget);
+    expect(find.text('Flutter developers near me'), findsOneWidget);
+
+    await tester.tap(find.text('View Profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skill Partner Profile'), findsOneWidget);
+    expect(find.text('Skills They Teach'), findsOneWidget);
+  });
+
+  test('SmartMatchingEngine scores complementary skills with weighted formula', () {
+    const breakdown = MatchScoreBreakdown(
+      skillScore: 100,
+      locationScore: 80,
+      experienceScore: 60,
+      availabilityScore: 100,
+      ratingScore: 50,
+    );
+    // 0.40*100 + 0.20*80 + 0.15*60 + 0.15*100 + 0.10*50 = 40 + 16 + 9 + 15 + 5 = 85
+    expect(breakdown.totalScore, closeTo(85.0, 0.001));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0225,
+        longitude: 72.5714,
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 't-flutter',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Intermediate',
+          teachingExperience: '2 years',
+          description: 'Cross-platform Flutter apps',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+          sessionDuration: '1 hour',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l-uiux',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+    );
+
+    final sophia = UserModel(
+      uid: 'sophia',
+      fullName: 'Sophia Chen',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0300,
+        longitude: 72.5800,
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 's-uiux',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Intermediate',
+          teachingExperience: '3 years',
+          description: 'Figma systems and prototypes',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+          sessionDuration: '1 hour',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 's-flutter',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Beginner',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      statistics: const ProfileStatistics(
+        averageRating: 4.9,
+        totalSessionsCompleted: 10,
+      ),
+    );
+
+    final oneWayMentor = UserModel(
+      uid: 'liam',
+      fullName: 'Liam OneWay',
+      email: 'liam@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Mumbai',
+        country: 'India',
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 'l-teach-ui',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Expert',
+          teachingMode: 'Online',
+          availability: 'Weekdays',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l-learn-piano',
+          name: 'Piano',
+          category: 'Music',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+
+    final results = SmartMatchingEngine.recommend(
+      currentUser: apurv,
+      candidates: [apurv, oneWayMentor, sophia],
+    );
+
+    expect(results.length, 2);
+    expect(results.first.partner.uid, 'sophia');
+    expect(results.first.isPerfectMatch, isTrue);
+    expect(results.first.matchTierLabel, 'Perfect Skill Match');
+    expect(results.first.score, greaterThan(results.last.score));
+    expect(results.last.partner.uid, 'liam');
+    expect(results.last.isPerfectMatch, isFalse);
+
+    final perfectOnly = SmartMatchingEngine.recommend(
+      currentUser: apurv,
+      candidates: [apurv, oneWayMentor, sophia],
+      perfectMatchesOnly: true,
+    );
+    expect(perfectOnly.length, 1);
+    expect(perfectOnly.single.partner.uid, 'sophia');
+  });
+
+  test('SwapModel requires both users to accept before swap is active', () {
+    const pendingSwap = SwapModel(
+      id: 'swap-1',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: ['apurv', 'sophia'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Sophia Chen',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94.0,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.pending,
+    );
+
+    expect(pendingSwap.isPending, isTrue);
+    expect(pendingSwap.isBothAccepted, isFalse);
+    expect(pendingSwap.isConfirmedActive, isFalse);
+    expect(pendingSwap.isIncomingFor('sophia'), isTrue);
+    expect(pendingSwap.isOutgoingFor('apurv'), isTrue);
+
+    const activeNotAcceptedByRecipient = SwapModel(
+      id: 'swap-2',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: ['apurv', 'sophia'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Sophia Chen',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94.0,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.active,
+    );
+    expect(activeNotAcceptedByRecipient.isConfirmedActive, isFalse);
+
+    const confirmedSwap = SwapModel(
+      id: 'swap-3',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: ['apurv', 'sophia'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Sophia Chen',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94.0,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.active,
+    );
+    expect(confirmedSwap.isBothAccepted, isTrue);
+    expect(confirmedSwap.isConfirmedActive, isTrue);
+  });
+
+  test('AppPages registers matches route', () {
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.matches),
+      isTrue,
+    );
+  });
+
+  testWidgets('MatchesView separates recommendations, pending requests, and active swaps',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+      teachingSkills: [
+        const SkillModel(
+          id: 't-1',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Intermediate',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l-1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+    );
+
+    final sophia = UserModel(
+      uid: 'sophia',
+      fullName: 'Sophia Chen',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+      teachingSkills: [
+        const SkillModel(
+          id: 's-1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Intermediate',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 's-2',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Beginner',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+    );
+
+    const incomingPending = SwapModel(
+      id: 'swap-pending',
+      requesterUid: 'sophia',
+      recipientUid: 'apurv',
+      participants: ['sophia', 'apurv'],
+      requesterName: 'Sophia Chen',
+      recipientName: 'Apurv Patel',
+      requesterOffersSkill: 'UI/UX Design',
+      recipientOffersSkill: 'Flutter',
+      matchScore: 92,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.pending,
+    );
+
+    const confirmedSwap = SwapModel(
+      id: 'swap-active',
+      requesterUid: 'apurv',
+      recipientUid: 'maya',
+      participants: ['apurv', 'maya'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Maya Lin',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'Guitar',
+      matchScore: 88,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.active,
+    );
+
+    final matchesController = MatchesController(autoLoad: false);
+    matchesController.currentUser.value = apurv;
+    matchesController.allUsers.assignAll([apurv, sophia]);
+    matchesController.userSwaps.assignAll(const [incomingPending, confirmedSwap]);
+    Get.put<MatchesController>(matchesController);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const MatchesView(embedded: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Smart Matches'), findsOneWidget);
+    expect(find.text('For You (1)'), findsOneWidget);
+    expect(find.text('Requests (1)'), findsOneWidget);
+    expect(find.text('Active (1)'), findsOneWidget);
+    expect(find.text('Sophia Chen'), findsOneWidget);
+    expect(find.text('Perfect Skill Match'), findsOneWidget);
+
+    final breakdownFinder = find.text('Match Score Breakdown (S · L · E · A · R)');
+    await tester.ensureVisible(breakdownFinder);
+    await tester.tap(breakdownFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('Skills (40%)'), findsOneWidget);
+    expect(find.text('Location (20%)'), findsOneWidget);
+
+    final requestsTab = find.text('Requests (1)');
+    await tester.ensureVisible(requestsTab);
+    await tester.tap(requestsTab);
+    await tester.pumpAndSettle();
+    expect(find.text('Accept Swap'), findsOneWidget);
+    expect(find.text('Decline'), findsOneWidget);
+
+    final activeTab = find.text('Active (1)');
+    await tester.ensureVisible(activeTab);
+    await tester.tap(activeTab);
+    await tester.pumpAndSettle();
+    expect(find.text('Maya Lin'), findsOneWidget);
+    expect(find.text('Active Swap · Both Accepted'), findsOneWidget);
   });
 }

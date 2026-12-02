@@ -13,7 +13,12 @@ class DashboardController extends GetxController {
   final UserRepository _userRepository = Get.find<UserRepository>();
 
   final isLoading = true.obs;
+  final currentTab = 0.obs; // 0 = Explore, 1 = Matches, 2 = Profile
   final userProfile = Rxn<UserModel>();
+
+  void setTab(int index) {
+    currentTab.value = index.clamp(0, 2);
+  }
 
   StreamSubscription<UserModel?>? _profileSubscription;
 

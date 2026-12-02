@@ -112,6 +112,8 @@ class SkillRepository {
     yield SkillCatalog.categories;
     try {
       await _seedDefaultCategoriesIfEmpty();
+      if (!await _canReadCollection(_categories)) return;
+
       yield* _categories.snapshots().map((snapshot) {
         if (snapshot.docs.isEmpty) {
           return SkillCatalog.categories;
@@ -153,6 +155,8 @@ class SkillRepository {
     yield SkillCatalog.items;
     try {
       await _seedDefaultCatalogIfEmpty();
+      if (!await _canReadCollection(_catalog)) return;
+
       yield* _catalog.snapshots().map((snapshot) {
         if (snapshot.docs.isEmpty) {
           return SkillCatalog.items;
@@ -178,8 +182,13 @@ class SkillRepository {
     }
   }
 
-  Stream<List<SkillSuggestionModel>> watchCommunitySuggestions() {
-    return _skillSuggestions
+  Stream<List<SkillSuggestionModel>> watchCommunitySuggestions() async* {
+    if (!await _canReadCollection(_skillSuggestions)) {
+      yield const [];
+      return;
+    }
+
+    yield* _skillSuggestions
         .orderBy('createdAt', descending: true)
         .limit(30)
         .snapshots()
@@ -194,6 +203,17 @@ class SkillRepository {
             );
           }).where((item) => item.name.isNotEmpty).toList(),
         );
+  }
+
+  Future<bool> _canReadCollection(
+    CollectionReference<Map<String, dynamic>> ref,
+  ) async {
+    try {
+      await ref.limit(1).get();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Submits a community skill suggestion to `skill_suggestions`.
