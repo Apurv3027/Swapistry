@@ -36,6 +36,29 @@ class CloudinaryService {
   Future<CloudinaryUploadResult> uploadProfileImage({
     required String filePath,
     required String userId,
+  }) {
+    return _uploadImage(
+      filePath: filePath,
+      folder: 'swapistry/profiles/$userId',
+      errorContext: 'profile image',
+    );
+  }
+
+  Future<CloudinaryUploadResult> uploadChatImage({
+    required String filePath,
+    required String conversationId,
+  }) {
+    return _uploadImage(
+      filePath: filePath,
+      folder: 'swapistry/chats/$conversationId',
+      errorContext: 'chat image',
+    );
+  }
+
+  Future<CloudinaryUploadResult> _uploadImage({
+    required String filePath,
+    required String folder,
+    required String errorContext,
   }) async {
     if (_cloudName.trim().isEmpty || _uploadPreset.trim().isEmpty) {
       throw Exception(
@@ -49,7 +72,7 @@ class CloudinaryService {
     final formData = FormData.fromMap({
       'file': await MultipartFile.fromFile(filePath),
       'upload_preset': _uploadPreset,
-      'folder': 'swapistry/profiles/$userId',
+      'folder': folder,
     });
 
     try {
@@ -79,7 +102,7 @@ class CloudinaryService {
           ? (e.response!.data['error']?['message'] as String?)
           : null;
       throw Exception(
-        serverMessage ?? 'Failed to upload profile image to Cloudinary.',
+        serverMessage ?? 'Failed to upload $errorContext to Cloudinary.',
       );
     }
   }

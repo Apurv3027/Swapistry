@@ -14,6 +14,7 @@ class SmartMatchCard extends StatefulWidget {
     required this.onRequestSwap,
     this.onRespondToSwap,
     this.onViewProfile,
+    this.onChat,
   });
 
   final SmartMatchResult match;
@@ -22,6 +23,7 @@ class SmartMatchCard extends StatefulWidget {
   final VoidCallback onRequestSwap;
   final VoidCallback? onRespondToSwap;
   final VoidCallback? onViewProfile;
+  final VoidCallback? onChat;
 
   @override
   State<SmartMatchCard> createState() => _SmartMatchCardState();
@@ -298,7 +300,24 @@ class _SmartMatchCardState extends State<SmartMatchCard> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
+              ],
+              if (widget.onChat != null) ...[
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: widget.onChat,
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 18,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
               ],
               Expanded(
                 flex: 2,

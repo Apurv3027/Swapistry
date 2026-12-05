@@ -13,6 +13,7 @@ class ActiveSwapCard extends StatelessWidget {
     this.onAccept,
     this.onDecline,
     this.onCancel,
+    this.onChat,
   });
 
   final SwapModel swap;
@@ -21,6 +22,7 @@ class ActiveSwapCard extends StatelessWidget {
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
   final VoidCallback? onCancel;
+  final VoidCallback? onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -215,13 +217,34 @@ class ActiveSwapCard extends StatelessWidget {
             ),
           ] else if (isOutgoing) ...[
             const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (onChat != null)
+                  TextButton.icon(
+                    onPressed: onChat,
+                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                    label: const Text('Chat'),
+                  ),
+                TextButton.icon(
+                  onPressed: isSubmitting ? null : onCancel,
+                  style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                  icon: const Icon(Icons.close_rounded, size: 17),
+                  label: const Text('Cancel Request'),
+                ),
+              ],
+            ),
+          ] else if (isActive && onChat != null) ...[
+            const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: isSubmitting ? null : onCancel,
-                style: TextButton.styleFrom(foregroundColor: AppColors.error),
-                icon: const Icon(Icons.close_rounded, size: 17),
-                label: const Text('Cancel Request'),
+              child: OutlinedButton.icon(
+                onPressed: onChat,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                ),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                label: const Text('Message Partner'),
               ),
             ),
           ],

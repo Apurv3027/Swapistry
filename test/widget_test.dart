@@ -15,7 +15,12 @@ import 'package:swapistry/app/modules/auth/widgets/auth_primary_button.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_scaffold.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_text_field.dart';
 import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
+import 'package:swapistry/app/data/models/chat_model.dart';
 import 'package:swapistry/app/data/models/swap_model.dart';
+import 'package:swapistry/app/modules/chat/controllers/chat_list_controller.dart';
+import 'package:swapistry/app/modules/chat/controllers/chat_room_controller.dart';
+import 'package:swapistry/app/modules/chat/views/chat_list_view.dart';
+import 'package:swapistry/app/modules/chat/views/chat_room_view.dart';
 import 'package:swapistry/app/modules/dashboard/widgets/profile_statistics_section.dart';
 import 'package:swapistry/app/modules/explore/controllers/explore_controller.dart';
 import 'package:swapistry/app/modules/explore/models/explore_models.dart';
@@ -1414,5 +1419,248 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Maya Lin'), findsOneWidget);
     expect(find.text('Active Swap · Both Accepted'), findsOneWidget);
+  });
+
+  test('ConversationModel and UserPresenceModel compute IDs, typing, blocks, and status', () {
+    expect(
+      ConversationModel.buildConversationId('sophia', 'apurv'),
+      'apurv_sophia',
+    );
+    expect(
+      ConversationModel.buildConversationId('apurv', 'sophia'),
+      'apurv_sophia',
+    );
+
+    final now = DateTime(2026, 12, 2, 22, 30);
+    final conv = ConversationModel(
+      id: 'apurv_sophia',
+      participants: const ['apurv', 'sophia'],
+      participantProfiles: const {
+        'apurv': ConversationParticipantInfo(fullName: 'Apurv Patel'),
+        'sophia': ConversationParticipantInfo(fullName: 'Sophia Chen'),
+      },
+      unreadCounts: const {'apurv': 2, 'sophia': 0},
+      typingUpdatedAt: {
+        'sophia': now.subtract(const Duration(seconds: 2)),
+      },
+      blockedBy: const ['apurv'],
+      lastMessageText: 'Let us swap Flutter for UI/UX',
+      lastMessageAt: now,
+    );
+
+    expect(conv.partnerUid('apurv'), 'sophia');
+    expect(conv.partnerName('apurv'), 'Sophia Chen');
+    expect(conv.unreadCountFor('apurv'), 2);
+    expect(conv.isPartnerTyping('apurv', now: now), isTrue);
+    expect(
+      conv.isPartnerTyping('apurv', now: now.add(const Duration(seconds: 10))),
+      isFalse,
+    );
+    expect(conv.isBlocked, isTrue);
+    expect(conv.isBlockedByMe('apurv'), isTrue);
+    expect(conv.isBlockedByPartner('apurv'), isFalse);
+
+    final online = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: true,
+      lastSeen: now.subtract(const Duration(minutes: 1)),
+    );
+    expect(online.statusText(now: now), 'Online');
+
+    final offline = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: false,
+      lastSeen: now.subtract(const Duration(minutes: 12)),
+    );
+    expect(offline.statusText(now: now), 'Last seen 12m ago');
+  });
+
+  test('AppPages registers chat inbox and chat room routes', () {
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.chats),
+      isTrue,
+    );
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.chatRoom),
+      isTrue,
+    );
+  });
+
+  testWidgets('ChatListView renders conversations, unread badge, typing state, and search',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+    );
+
+    final controller = ChatListController(autoLoad: false);
+    controller.currentUser.value = apurv;
+    controller.conversations.assignAll([
+      ConversationModel(
+        id: 'apurv_sophia',
+        participants: const ['apurv', 'sophia'],
+        participantProfiles: const {
+          'apurv': ConversationParticipantInfo(fullName: 'Apurv Patel'),
+          'sophia': ConversationParticipantInfo(fullName: 'Sophia Chen'),
+        },
+        unreadCounts: const {'apurv': 3},
+        typingUpdatedAt: {'sophia': DateTime.now()},
+        lastMessageText: 'Sounds great!',
+        lastMessageAt: DateTime.now(),
+      ),
+    ]);
+    controller.presenceByUid['sophia'] = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: true,
+      lastSeen: DateTime.now(),
+    );
+    Get.put<ChatListController>(controller);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const ChatListView(embedded: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Messages'), findsOneWidget);
+    expect(find.text('Sophia Chen'), findsOneWidget);
+    expect(find.text('Typing...'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Nonexistent');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching chats'), findsOneWidget);
+  });
+
+  testWidgets('ChatRoomView renders presence, messages, receipts, swap request, and compose',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+      teachingSkills: [
+        const SkillModel(
+          id: 't1',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Intermediate',
+        ).toMap(),
+      ],
+    );
+    final sophia = UserModel(
+      uid: 'sophia',
+      fullName: 'Sophia Chen',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      teachingSkills: [
+        const SkillModel(
+          id: 's1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Intermediate',
+        ).toMap(),
+      ],
+    );
+
+    const swapProposal = SwapModel(
+      id: 'swap-chat-1',
+      requesterUid: 'sophia',
+      recipientUid: 'apurv',
+      participants: ['sophia', 'apurv'],
+      requesterName: 'Sophia Chen',
+      recipientName: 'Apurv Patel',
+      requesterOffersSkill: 'UI/UX Design',
+      recipientOffersSkill: 'Flutter',
+      matchScore: 95,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.pending,
+    );
+
+    final roomController = ChatRoomController(autoLoad: false);
+    roomController.conversationId = 'apurv_sophia';
+    roomController.currentUser.value = apurv;
+    roomController.partnerUser.value = sophia;
+    roomController.partnerPresence.value = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: true,
+      lastSeen: DateTime.now(),
+    );
+    roomController.partnerSwaps.assignAll([swapProposal]);
+    roomController.messages.assignAll([
+      ChatMessageModel(
+        id: 'm3',
+        conversationId: 'apurv_sophia',
+        senderUid: 'sophia',
+        recipientUid: 'apurv',
+        type: ChatMessageType.swapRequest,
+        swapId: 'swap-chat-1',
+        swapOfferSkill: 'UI/UX Design',
+        swapRequestSkill: 'Flutter',
+        swapMatchScore: 95,
+        text: 'Ready to start this weekend?',
+        createdAt: DateTime.now(),
+      ),
+      ChatMessageModel(
+        id: 'm2',
+        conversationId: 'apurv_sophia',
+        senderUid: 'apurv',
+        recipientUid: 'sophia',
+        type: ChatMessageType.text,
+        text: 'Yes! I need feedback on my Figma portfolio.',
+        isRead: true,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      ),
+      ChatMessageModel(
+        id: 'm1',
+        conversationId: 'apurv_sophia',
+        senderUid: 'sophia',
+        recipientUid: 'apurv',
+        type: ChatMessageType.text,
+        text: 'Hi Apurv! Want to learn UI/UX basics?',
+        isRead: true,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      ),
+    ]);
+    Get.put<ChatRoomController>(roomController);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const ChatRoomView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sophia Chen'), findsOneWidget);
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Yes! I need feedback on my Figma portfolio.'), findsOneWidget);
+    expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
+    expect(find.text('Accept Swap'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Sent a quick reply!',
+    );
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sent a quick reply!'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Block User'), findsOneWidget);
+    expect(find.text('Report User'), findsOneWidget);
   });
 }

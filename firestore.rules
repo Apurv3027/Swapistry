@@ -91,6 +91,86 @@ rules_version = '2';
 //   - updatedAt: timestamp (required, == request.time on create/update)
 //   - activatedAt: timestamp (optional, absent on create; == request.time on recipient accept)
 //
+// Collection: conversations
+// Document ID: {conversationId} (must equal participants[0] + '_' + participants[1])
+// Fields:
+//   - participants: list<string> (required, 2 distinct UIDs sorted participants[0] < participants[1], immutable)
+//   - participantProfiles: map (required, keys subset of participants; each value map with fullName <= 100, profileImageUrl <= 2048)
+//   - unreadCounts: map (required, keys subset of participants; each value int >= 0)
+//   - typingUpdatedAt: map (required, keys subset of participants; each value timestamp)
+//   - blockedBy: list<string> (required, <= 2 items, subset of participants; == [] on create; users may only add/remove self)
+//   - lastMessageText: string (required, <= 500 chars)
+//   - lastMessageType: string (required, in ['text', 'image', 'swap_request'])
+//   - lastMessageSenderUid: string (required, <= 128 chars, == '' on create or in participants)
+//   - lastMessageAt: timestamp (required, == request.time on create)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Subcollection: conversations/{conversationId}/messages
+// Document ID: {messageId}
+// Fields:
+//   - conversationId: string (required, == conversationId, immutable)
+//   - senderUid: string (required, == request.auth.uid on create, in conversation participants, immutable)
+//   - recipientUid: string (required, != senderUid, in conversation participants, immutable)
+//   - type: string (required, in ['text', 'image', 'swap_request'], immutable)
+//   - text: string (required, <= 2000 chars, immutable)
+//   - imageUrl: string (required, <= 2048 chars, http/https URL or empty, immutable)
+//   - imagePublicId: string (required, <= 256 chars, immutable)
+//   - swapId: string (required, <= 128 chars, immutable)
+//   - swapOfferSkill: string (required, <= 100 chars, immutable)
+//   - swapRequestSkill: string (required, <= 100 chars, immutable)
+//   - swapMatchScore: number (required, 0..100, immutable)
+//   - isRead: bool (required, == false on create; recipient may set true)
+//   - readAt: timestamp (optional, absent on create; == request.time when recipient marks read)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//
+// Collection: user_presence
+// Document ID: {userId} (must match request.auth.uid for writes)
+// Fields:
+//   - uid: string (required, == userId, immutable)
+//   - isOnline: bool (required)
+//   - lastSeen: timestamp (required, == request.time on create/update)
+//
+// Collection: user_blocks
+// Document ID: {userId} (must match request.auth.uid)
+// Fields:
+//   - uid: string (required, == userId, immutable)
+//   - blockedUids: list<string> (required, <= 200 items)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: reports
+// Document ID: {reportId}
+// Fields:
+//   - reporterUid: string (required, == request.auth.uid)
+//   - reportedUid: string (required, 1..128 chars, != reporterUid)
+//   - conversationId: string (required, <= 256 chars)
+//   - reason: string (required, 1..120 chars)
+//   - details: string (required, <= 1000 chars)
+//   - status: string (required, == 'open')
+//   - createdAt: timestamp (required, == request.time)
+//
+// Collection: user_devices
+// Document ID: {userId} (must match request.auth.uid)
+// Fields:
+//   - uid: string (required, == userId, immutable)
+//   - fcmToken: string (required, <= 1024 chars)
+//   - platform: string (required, <= 32 chars)
+//   - notificationsEnabled: bool (required)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: notifications
+// Document ID: {notificationId}
+// Fields:
+//   - recipientUid: string (required, 1..128 chars, != senderUid, immutable)
+//   - senderUid: string (required, 1..128 chars, == request.auth.uid on create, immutable)
+//   - senderName: string (required, <= 100 chars, immutable)
+//   - conversationId: string (required, <= 256 chars, immutable)
+//   - type: string (required, in ['chat_message', 'swap_request', 'swap_update'], immutable)
+//   - title: string (required, <= 120 chars, immutable)
+//   - body: string (required, <= 500 chars, immutable)
+//   - isRead: bool (required, == false on create; recipient may set true)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -471,6 +551,280 @@ service cloud.firestore {
         (!('activatedAt' in data) || data.activatedAt is timestamp);
     }
 
+    // Check if authenticated user is a participant of the parent conversation
+    function isConversationParticipant(conversationId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+        request.auth.uid in
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+    }
+
+    function isValidParticipantProfile(profile) {
+      return profile is map &&
+        profile.keys().hasOnly(['fullName', 'profileImageUrl']) &&
+        (!('fullName' in profile) ||
+          (profile.fullName is string && profile.fullName.size() <= 100)) &&
+        (!('profileImageUrl' in profile) ||
+          (profile.profileImageUrl is string &&
+            profile.profileImageUrl.size() <= 2048 &&
+            (profile.profileImageUrl == '' || isValidUrl(profile.profileImageUrl))));
+    }
+
+    function isValidConversation(data) {
+      let allowedFields = [
+        'participants',
+        'participantProfiles',
+        'unreadCounts',
+        'typingUpdatedAt',
+        'blockedBy',
+        'lastMessageText',
+        'lastMessageType',
+        'lastMessageSenderUid',
+        'lastMessageAt',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.participants is list &&
+        data.participants.size() == 2 &&
+        data.participants[0] is string &&
+        data.participants[1] is string &&
+        data.participants[0].size() > 0 && data.participants[0].size() <= 128 &&
+        data.participants[1].size() > 0 && data.participants[1].size() <= 128 &&
+        data.participants[0] != data.participants[1] &&
+        data.participantProfiles is map &&
+        data.participantProfiles.keys().hasOnly(data.participants) &&
+        (!(data.participants[0] in data.participantProfiles) ||
+          isValidParticipantProfile(data.participantProfiles[data.participants[0]])) &&
+        (!(data.participants[1] in data.participantProfiles) ||
+          isValidParticipantProfile(data.participantProfiles[data.participants[1]])) &&
+        data.unreadCounts is map &&
+        data.unreadCounts.keys().hasOnly(data.participants) &&
+        (!(data.participants[0] in data.unreadCounts) ||
+          (data.unreadCounts[data.participants[0]] is int &&
+            data.unreadCounts[data.participants[0]] >= 0)) &&
+        (!(data.participants[1] in data.unreadCounts) ||
+          (data.unreadCounts[data.participants[1]] is int &&
+            data.unreadCounts[data.participants[1]] >= 0)) &&
+        data.typingUpdatedAt is map &&
+        data.typingUpdatedAt.keys().hasOnly(data.participants) &&
+        (!(data.participants[0] in data.typingUpdatedAt) ||
+          data.typingUpdatedAt[data.participants[0]] is timestamp) &&
+        (!(data.participants[1] in data.typingUpdatedAt) ||
+          data.typingUpdatedAt[data.participants[1]] is timestamp) &&
+        data.blockedBy is list &&
+        data.blockedBy.size() <= 2 &&
+        data.blockedBy.hasOnly(data.participants) &&
+        data.lastMessageText is string &&
+        data.lastMessageText.size() <= 500 &&
+        data.lastMessageType is string &&
+        data.lastMessageType in ['text', 'image', 'swap_request'] &&
+        data.lastMessageSenderUid is string &&
+        data.lastMessageSenderUid.size() <= 128 &&
+        (data.lastMessageSenderUid == '' ||
+          data.lastMessageSenderUid in data.participants) &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Ensure a user can only add or remove their own UID from blockedBy
+    function isValidBlockedByTransition() {
+      let oldBlocked = resource.data.blockedBy;
+      let newBlocked = request.resource.data.blockedBy;
+      return newBlocked == oldBlocked ||
+        (!(request.auth.uid in oldBlocked) &&
+          request.auth.uid in newBlocked &&
+          newBlocked.hasAll(oldBlocked) &&
+          newBlocked.size() == oldBlocked.size() + 1) ||
+        (request.auth.uid in oldBlocked &&
+          !(request.auth.uid in newBlocked) &&
+          oldBlocked.hasAll(newBlocked) &&
+          newBlocked.size() == oldBlocked.size() - 1);
+    }
+
+    function isValidChatMessage(data, conversationId) {
+      let baseFields = [
+        'conversationId',
+        'senderUid',
+        'recipientUid',
+        'type',
+        'text',
+        'imageUrl',
+        'imagePublicId',
+        'swapId',
+        'swapOfferSkill',
+        'swapRequestSkill',
+        'swapMatchScore',
+        'isRead',
+        'createdAt'
+      ];
+
+      let allAllowedFields = [
+        'conversationId',
+        'senderUid',
+        'recipientUid',
+        'type',
+        'text',
+        'imageUrl',
+        'imagePublicId',
+        'swapId',
+        'swapOfferSkill',
+        'swapRequestSkill',
+        'swapMatchScore',
+        'isRead',
+        'readAt',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allAllowedFields) &&
+        hasRequiredFields(baseFields) &&
+        data.conversationId is string &&
+        data.conversationId == conversationId &&
+        data.senderUid is string &&
+        data.senderUid.size() > 0 &&
+        data.senderUid.size() <= 128 &&
+        data.recipientUid is string &&
+        data.recipientUid.size() > 0 &&
+        data.recipientUid.size() <= 128 &&
+        data.recipientUid != data.senderUid &&
+        data.type is string &&
+        data.type in ['text', 'image', 'swap_request'] &&
+        data.text is string &&
+        data.text.size() <= 2000 &&
+        data.imageUrl is string &&
+        data.imageUrl.size() <= 2048 &&
+        (data.imageUrl == '' || isValidUrl(data.imageUrl)) &&
+        data.imagePublicId is string &&
+        data.imagePublicId.size() <= 256 &&
+        data.swapId is string &&
+        data.swapId.size() <= 128 &&
+        data.swapOfferSkill is string &&
+        data.swapOfferSkill.size() <= 100 &&
+        data.swapRequestSkill is string &&
+        data.swapRequestSkill.size() <= 100 &&
+        data.swapMatchScore is number &&
+        data.swapMatchScore >= 0 &&
+        data.swapMatchScore <= 100 &&
+        data.isRead is bool &&
+        (!('readAt' in data) || data.readAt is timestamp) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserPresence(data, userId) {
+      let allowedFields = ['uid', 'isOnline', 'lastSeen'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.isOnline is bool &&
+        data.lastSeen is timestamp;
+    }
+
+    function isValidUserBlocks(data, userId) {
+      let allowedFields = ['uid', 'blockedUids', 'updatedAt'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == userId &&
+        isValidList(data.blockedUids, 200) &&
+        !(userId in data.blockedUids) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      let allowedFields = [
+        'reporterUid',
+        'reportedUid',
+        'conversationId',
+        'reason',
+        'details',
+        'status',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.reporterUid is string &&
+        data.reporterUid.size() > 0 &&
+        data.reporterUid.size() <= 128 &&
+        data.reportedUid is string &&
+        data.reportedUid.size() > 0 &&
+        data.reportedUid.size() <= 128 &&
+        data.reportedUid != data.reporterUid &&
+        data.conversationId is string &&
+        data.conversationId.size() <= 256 &&
+        data.reason is string &&
+        data.reason.size() > 0 &&
+        data.reason.size() <= 120 &&
+        data.details is string &&
+        data.details.size() <= 1000 &&
+        data.status is string &&
+        data.status == 'open' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserDevice(data, userId) {
+      let allowedFields = [
+        'uid',
+        'fcmToken',
+        'platform',
+        'notificationsEnabled',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.fcmToken is string &&
+        data.fcmToken.size() <= 1024 &&
+        data.platform is string &&
+        data.platform.size() <= 32 &&
+        data.notificationsEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      let allowedFields = [
+        'recipientUid',
+        'senderUid',
+        'senderName',
+        'conversationId',
+        'type',
+        'title',
+        'body',
+        'isRead',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.recipientUid is string &&
+        data.recipientUid.size() > 0 &&
+        data.recipientUid.size() <= 128 &&
+        data.senderUid is string &&
+        data.senderUid.size() > 0 &&
+        data.senderUid.size() <= 128 &&
+        data.recipientUid != data.senderUid &&
+        data.senderName is string &&
+        data.senderName.size() <= 100 &&
+        data.conversationId is string &&
+        data.conversationId.size() <= 256 &&
+        data.type is string &&
+        data.type in ['chat_message', 'swap_request', 'swap_update'] &&
+        data.title is string &&
+        data.title.size() <= 120 &&
+        data.body is string &&
+        data.body.size() <= 500 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -607,6 +961,160 @@ service cloud.firestore {
             request.resource.data.recipientAccepted == false &&
             request.resource.data.status == 'cancelled')
         );
+
+      allow delete: if false;
+    }
+
+    // 1-to-1 Chat conversations (participant-only reads/updates, deterministic IDs,
+    // and self-only block/unblock enforcement).
+    match /conversations/{conversationId} {
+      allow list: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants;
+
+      allow get: if isAuthenticated() &&
+        ((resource == null &&
+            conversationId.matches(
+              '^(' + request.auth.uid + '_[^_]+|[^_]+_' + request.auth.uid + ')$'
+            )) ||
+          (resource != null &&
+            request.auth.uid in resource.data.participants));
+
+      allow create: if isAuthenticated() &&
+        isValidConversation(request.resource.data) &&
+        request.auth.uid in request.resource.data.participants &&
+        request.resource.data.participants[0] < request.resource.data.participants[1] &&
+        conversationId ==
+          request.resource.data.participants[0] + '_' + request.resource.data.participants[1] &&
+        request.resource.data.blockedBy.size() == 0 &&
+        request.resource.data.lastMessageSenderUid == '' &&
+        request.resource.data.lastMessageAt == request.time &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants &&
+        isValidConversation(request.resource.data) &&
+        areImmutableFieldsUnchanged(['participants', 'createdAt']) &&
+        isValidBlockedByTransition() &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      // Chat messages subcollection (participant-only reads, unblocked-only creates,
+      // and recipient-only read-receipt updates).
+      match /messages/{messageId} {
+        allow read: if isConversationParticipant(conversationId);
+
+        allow create: if isConversationParticipant(conversationId) &&
+          get(/databases/$(database)/documents/conversations/$(conversationId))
+            .data.blockedBy.size() == 0 &&
+          isValidChatMessage(request.resource.data, conversationId) &&
+          request.resource.data.senderUid == request.auth.uid &&
+          request.resource.data.recipientUid in
+            get(/databases/$(database)/documents/conversations/$(conversationId))
+              .data.participants &&
+          request.resource.data.isRead == false &&
+          !('readAt' in request.resource.data) &&
+          request.resource.data.createdAt == request.time;
+
+        allow update: if isConversationParticipant(conversationId) &&
+          isValidChatMessage(request.resource.data, conversationId) &&
+          resource.data.recipientUid == request.auth.uid &&
+          resource.data.isRead == false &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isRead', 'readAt']) &&
+          request.resource.data.isRead == true &&
+          request.resource.data.readAt == request.time;
+
+        allow delete: if false;
+      }
+    }
+
+    // User online/offline presence (readable by signed-in peers; writable only by owner).
+    match /user_presence/{userId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserPresence(request.resource.data, userId) &&
+        request.resource.data.lastSeen == request.time;
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserPresence(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        request.resource.data.lastSeen == request.time;
+
+      allow delete: if false;
+    }
+
+    // Per-user block list (strictly private to the owning user).
+    match /user_blocks/{userId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserBlocks(request.resource.data, userId) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserBlocks(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(userId);
+    }
+
+    // Abuse/safety reports (append-only by reporter; readable only by reporter).
+    match /reports/{reportId} {
+      allow read: if isAuthenticated() &&
+        resource.data.reporterUid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidReport(request.resource.data) &&
+        request.resource.data.reporterUid == request.auth.uid &&
+        request.resource.data.status == 'open' &&
+        request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // User FCM device registration tokens (strictly private to the owning user).
+    match /user_devices/{userId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserDevice(request.resource.data, userId) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserDevice(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(userId);
+    }
+
+    // In-app notifications (readable by recipient; created by sender; recipient may only mark read).
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() &&
+        resource.data.recipientUid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidNotification(request.resource.data) &&
+        request.resource.data.senderUid == request.auth.uid &&
+        request.resource.data.isRead == false &&
+        request.resource.data.createdAt == request.time;
+
+      allow update: if isAuthenticated() &&
+        isValidNotification(request.resource.data) &&
+        resource.data.recipientUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isRead']) &&
+        request.resource.data.isRead == true;
 
       allow delete: if false;
     }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../widgets/responsive_layout.dart';
 import '../../../widgets/skill_pill_chip.dart';
+import '../../chat/controllers/chat_list_controller.dart';
 import '../../skills/widgets/skill_detail_card.dart';
 import '../models/explore_models.dart';
 
@@ -236,6 +238,31 @@ class _ExploreMentorDetailSheet extends StatelessWidget {
                       ),
                     ],
                   ],
+                ),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            decoration: const BoxDecoration(
+              color: AppColors.pureWhite,
+              border: Border(top: BorderSide(color: AppColors.warmBeige)),
+            ),
+            child: ResponsiveCenter(
+              maxWidth: 600,
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    final chatList = Get.isRegistered<ChatListController>()
+                        ? Get.find<ChatListController>()
+                        : Get.put<ChatListController>(ChatListController());
+                    chatList.openChatWithUser(user);
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+                  label: const Text('Chat to Swap'),
                 ),
               ),
             ),

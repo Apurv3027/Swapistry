@@ -6,6 +6,9 @@ import '../modules/auth/views/email_verification_view.dart';
 import '../modules/auth/views/forgot_password_view.dart';
 import '../modules/auth/views/login_view.dart';
 import '../modules/auth/views/register_view.dart';
+import '../modules/chat/bindings/chat_binding.dart';
+import '../modules/chat/views/chat_list_view.dart';
+import '../modules/chat/views/chat_room_view.dart';
 import '../modules/dashboard/bindings/dashboard_binding.dart';
 import '../modules/dashboard/views/dashboard_view.dart';
 import '../modules/explore/bindings/explore_binding.dart';
@@ -117,6 +120,21 @@ class AppPages {
       transition: Transition.fadeIn,
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.chats,
+      page: () => const ChatListView(),
+      binding: ChatListBinding(),
+      transition: Transition.fadeIn,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.chatRoom,
+      page: () => const ChatRoomView(),
+      binding: ChatRoomBinding(),
+      transition: Transition.cupertino,
+      duration: const Duration(milliseconds: 300),
     ),
     _buildPage(
       name: AppRoutes.skillsManagement,

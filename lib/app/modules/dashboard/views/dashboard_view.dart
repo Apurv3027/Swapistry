@@ -11,6 +11,8 @@ import '../../../widgets/confirm_logout_dialog.dart';
 import '../../../widgets/gradient_shell.dart';
 import '../../../widgets/responsive_layout.dart';
 import '../../../widgets/role_selector_cards.dart';
+import '../../chat/controllers/chat_list_controller.dart';
+import '../../chat/views/chat_list_view.dart';
 import '../../explore/views/explore_view.dart';
 import '../../matches/controllers/matches_controller.dart';
 import '../../matches/views/matches_view.dart';
@@ -39,6 +41,9 @@ class DashboardView extends GetView<DashboardController> {
         final incomingCount = Get.isRegistered<MatchesController>()
             ? Get.find<MatchesController>().incomingRequestCount
             : 0;
+        final unreadChatCount = Get.isRegistered<ChatListController>()
+            ? Get.find<ChatListController>().totalUnreadCount
+            : 0;
         return Scaffold(
           backgroundColor: AppColors.scaffoldBackground,
           body: IndexedStack(
@@ -46,6 +51,7 @@ class DashboardView extends GetView<DashboardController> {
             children: [
               const ExploreView(embedded: true),
               const MatchesView(embedded: true),
+              const ChatListView(embedded: true),
               _buildProfileTab(
                 context,
                 horizontalPad: horizontalPad,
@@ -83,6 +89,23 @@ class DashboardView extends GetView<DashboardController> {
                     child: const Icon(Icons.auto_awesome_rounded),
                   ),
                   label: 'Matches',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: unreadChatCount > 0,
+                    label: Text('$unreadChatCount'),
+                    backgroundColor: AppColors.royalPlum,
+                    textColor: AppColors.pureWhite,
+                    child: const Icon(Icons.chat_bubble_outline_rounded),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: unreadChatCount > 0,
+                    label: Text('$unreadChatCount'),
+                    backgroundColor: AppColors.royalPlum,
+                    textColor: AppColors.pureWhite,
+                    child: const Icon(Icons.chat_bubble_rounded),
+                  ),
+                  label: 'Chat',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.person_outline_rounded),

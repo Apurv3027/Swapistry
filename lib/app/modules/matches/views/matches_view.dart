@@ -4,8 +4,11 @@ import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/swap_model.dart';
+import '../../../data/models/user_model.dart';
 import '../../../routes/app_routes.dart';
 import '../../../widgets/responsive_layout.dart';
+import '../../chat/controllers/chat_list_controller.dart';
 import '../../explore/models/explore_models.dart';
 import '../../explore/widgets/explore_mentor_detail_sheet.dart';
 import '../controllers/matches_controller.dart';
@@ -56,6 +59,25 @@ class MatchesView extends GetView<MatchesController> {
       distanceKm: match.distanceKm,
     );
     showExploreMentorDetailSheet(context, candidate: candidate);
+  }
+
+  void _openChatWithUser(UserModel partner) {
+    final chatList = Get.isRegistered<ChatListController>()
+        ? Get.find<ChatListController>()
+        : Get.put<ChatListController>(ChatListController());
+    chatList.openChatWithUser(partner);
+  }
+
+  void _openChatFromSwap(SwapModel swap) {
+    final myUid = controller.myUid;
+    final chatList = Get.isRegistered<ChatListController>()
+        ? Get.find<ChatListController>()
+        : Get.put<ChatListController>(ChatListController());
+    chatList.openChatByUid(
+      partnerUid: swap.partnerUid(myUid),
+      fallbackName: swap.partnerName(myUid),
+      fallbackPhotoUrl: swap.partnerPhotoUrl(myUid),
+    );
   }
 
   @override
@@ -156,6 +178,8 @@ class MatchesView extends GetView<MatchesController> {
                                   },
                                   onViewProfile: () =>
                                       _openPartnerProfile(context, match),
+                                  onChat: () =>
+                                      _openChatWithUser(match.partner),
                                 ),
                               ),
                             ),
@@ -183,6 +207,7 @@ class MatchesView extends GetView<MatchesController> {
                                       controller.declineRequest(swap),
                                   onCancel: () =>
                                       controller.cancelRequest(swap),
+                                  onChat: () => _openChatFromSwap(swap),
                                 ),
                               ),
                             ),
@@ -203,6 +228,7 @@ class MatchesView extends GetView<MatchesController> {
                                 child: ActiveSwapCard(
                                   swap: swap,
                                   myUid: controller.myUid,
+                                  onChat: () => _openChatFromSwap(swap),
                                 ),
                               ),
                             ),
