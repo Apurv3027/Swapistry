@@ -43,6 +43,9 @@ class MatchesView extends GetView<MatchesController> {
       match: match,
       skillYouOffer: draft.skillYouOffer,
       skillYouWant: draft.skillYouWant,
+      sessionDuration: draft.sessionDuration,
+      exchangeType: draft.exchangeType,
+      sessionMode: draft.sessionMode,
       message: draft.message,
     );
   }
@@ -232,6 +235,12 @@ class MatchesView extends GetView<MatchesController> {
                                 ),
                               ),
                             ),
+                          const SizedBox(height: 4),
+                          OutlinedButton.icon(
+                            onPressed: () => Get.toNamed(AppRoutes.swaps),
+                            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                            label: const Text('Open Swap Management & History'),
+                          ),
                         ],
                       ],
                     ),
@@ -314,6 +323,18 @@ class MatchesView extends GetView<MatchesController> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => Get.toNamed(AppRoutes.swaps),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.champagneGold,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                  label: const Text(
+                    'Swaps',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],

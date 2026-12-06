@@ -71,10 +71,10 @@ class ActiveSwapCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       isActive
-                          ? 'Active Swap · Both Accepted'
+                          ? '${swap.statusLabel} · ${swap.sessionDuration}'
                           : isIncoming
-                              ? 'Incoming Request · Wants to Swap'
-                              : 'Sent Request · Waiting for Acceptance',
+                              ? 'Incoming Request · ${swap.sessionDuration}'
+                              : 'Sent Request · ${swap.sessionDuration}',
                       style: TextStyle(
                         color: isActive
                             ? AppColors.sageGreen

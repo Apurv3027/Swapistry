@@ -470,6 +470,9 @@ class ChatRoomController extends GetxController {
     required SmartMatchResult match,
     required String skillYouOffer,
     required String skillYouWant,
+    String sessionDuration = '2 hours',
+    String exchangeType = SwapExchangeTypes.direct,
+    String sessionMode = SwapSessionModes.online,
     String message = '',
   }) async {
     if (!autoLoad || isSwapBusy.value) return;
@@ -496,6 +499,9 @@ class ChatRoomController extends GetxController {
         requesterOffersSkill: skillYouOffer,
         recipientOffersSkill: skillYouWant,
         matchScore: match.score,
+        sessionDuration: sessionDuration,
+        exchangeType: exchangeType,
+        sessionMode: sessionMode,
         message: message,
       );
 
@@ -511,6 +517,9 @@ class ChatRoomController extends GetxController {
         requesterOffersSkill: skillYouOffer,
         recipientOffersSkill: skillYouWant,
         matchScore: match.score,
+        sessionDuration: sessionDuration,
+        exchangeType: exchangeType,
+        sessionMode: sessionMode,
         message: message,
         requesterAccepted: true,
         recipientAccepted: false,

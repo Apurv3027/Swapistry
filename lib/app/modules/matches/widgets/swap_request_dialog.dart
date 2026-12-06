@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../data/models/swap_model.dart';
 import '../../../data/models/user_model.dart';
 import '../models/smart_match_model.dart';
 
@@ -8,11 +9,17 @@ class SwapRequestDraft {
   const SwapRequestDraft({
     required this.skillYouOffer,
     required this.skillYouWant,
+    this.sessionDuration = '2 hours',
+    this.exchangeType = SwapExchangeTypes.direct,
+    this.sessionMode = SwapSessionModes.online,
     required this.message,
   });
 
   final String skillYouOffer;
   final String skillYouWant;
+  final String sessionDuration;
+  final String exchangeType;
+  final String sessionMode;
   final String message;
 }
 
@@ -51,6 +58,9 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
   late final List<String> _partnerTeachOptions;
   late String _selectedOffer;
   late String _selectedWant;
+  String _selectedDuration = '2 hours';
+  String _selectedExchangeType = SwapExchangeTypes.direct;
+  String _selectedSessionMode = SwapSessionModes.online;
 
   @override
   void initState() {
@@ -103,7 +113,7 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
         : 'this partner';
 
     return AlertDialog(
-      title: Text('Request Swap with $partnerName'),
+      title: Text('Skill Exchange Request\nwith $partnerName'),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -112,29 +122,121 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppColors.softIvory,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppColors.warmBeige),
                 ),
-                child: const Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 16,
-                      color: AppColors.royalPlum,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Both users must accept before a swap becomes active.',
-                        style: TextStyle(
-                          color: AppColors.darkPlum,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'YOU OFFER',
+                                style: TextStyle(
+                                  color: AppColors.mutedGrey,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _selectedOffer.isNotEmpty
+                                    ? _selectedOffer
+                                    : 'Select skill',
+                                style: const TextStyle(
+                                  color: AppColors.darkPlum,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: Icon(
+                            Icons.swap_horiz_rounded,
+                            color: AppColors.royalPlum,
+                            size: 18,
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text(
+                                'YOU WANT',
+                                style: TextStyle(
+                                  color: AppColors.mutedGrey,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _selectedWant.isNotEmpty
+                                    ? _selectedWant
+                                    : 'Select skill',
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  color: AppColors.darkPlum,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(height: 1, color: AppColors.warmBeige),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$_selectedDuration · $_selectedExchangeType',
+                            style: const TextStyle(
+                              color: AppColors.mutedPlum,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.champagneGold.withValues(
+                              alpha: 0.28,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'Pending',
+                            style: TextStyle(
+                              color: AppColors.darkPlum,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -145,7 +247,7 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                   initialValue: _selectedOffer,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Skill You Will Teach *',
+                    labelText: 'YOU OFFER *',
                     prefixIcon: Icon(Icons.school_outlined),
                   ),
                   items: _myTeachOptions
@@ -166,7 +268,7 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                   initialValue: _selectedWant,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Skill You Want to Learn *',
+                    labelText: 'YOU WANT *',
                     prefixIcon: Icon(Icons.auto_awesome_outlined),
                   ),
                   items: _partnerTeachOptions
@@ -181,6 +283,55 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                   'This partner has no teaching skills listed yet.',
                   style: TextStyle(color: AppColors.error, fontSize: 12.5),
                 ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedDuration,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Session duration *',
+                  prefixIcon: Icon(Icons.schedule_rounded),
+                ),
+                items: SwapDurations.options
+                    .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => _selectedDuration = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedExchangeType,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Exchange type *',
+                  prefixIcon: Icon(Icons.handshake_outlined),
+                ),
+                items: SwapExchangeTypes.all
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _selectedExchangeType = value);
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedSessionMode,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Session mode',
+                  prefixIcon: Icon(Icons.devices_outlined),
+                ),
+                items: SwapSessionModes.all
+                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _selectedSessionMode = value);
+                  }
+                },
+              ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _messageController,
@@ -210,6 +361,9 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                       SwapRequestDraft(
                         skillYouOffer: _selectedOffer,
                         skillYouWant: _selectedWant,
+                        sessionDuration: _selectedDuration,
+                        exchangeType: _selectedExchangeType,
+                        sessionMode: _selectedSessionMode,
                         message: _messageController.text.trim(),
                       ),
                     );

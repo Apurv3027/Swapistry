@@ -23,6 +23,8 @@ import '../modules/skills/bindings/skills_binding.dart';
 import '../modules/skills/views/skills_management_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
+import '../modules/swaps/bindings/swaps_binding.dart';
+import '../modules/swaps/views/swaps_view.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -120,6 +122,13 @@ class AppPages {
       transition: Transition.fadeIn,
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.swaps,
+      page: () => const SwapsView(),
+      binding: SwapsBinding(),
+      transition: Transition.cupertino,
+      duration: const Duration(milliseconds: 300),
     ),
     _buildPage(
       name: AppRoutes.chats,

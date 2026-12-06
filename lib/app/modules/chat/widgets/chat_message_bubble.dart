@@ -175,24 +175,32 @@ class ChatMessageBubble extends StatelessWidget {
     final isIncoming = swap?.isIncomingFor(myUid) ?? (!isMine && swap == null);
     final isOutgoingPending =
         swap?.isOutgoingFor(myUid) ?? (isMine && swap == null);
-    final isDeclined = swap?.status == SwapStatus.declined;
-    final isCancelled = swap?.status == SwapStatus.cancelled;
+    final isCompleted = swap?.isCompleted ?? false;
+    final isDeclined = swap?.isRejected ?? false;
+    final isCancelled = swap?.isCancelled ?? false;
+    final isDisputed = swap?.isDisputed ?? false;
 
-    final statusLabel = isConfirmed
-        ? 'Swap Confirmed · Active'
-        : isDeclined
-            ? 'Swap Declined'
-            : isCancelled
-                ? 'Swap Cancelled'
-                : isIncoming
-                    ? 'Swap Proposal · Action Required'
-                    : 'Swap Proposal · Waiting Acceptance';
+    final statusLabel = isCompleted
+        ? 'Swap Completed'
+        : isDisputed
+            ? 'Swap Disputed'
+            : isConfirmed
+                ? 'Swap ${swap!.statusLabel} · Active'
+                : isDeclined
+                    ? 'Swap Rejected'
+                    : isCancelled
+                        ? 'Swap Cancelled'
+                        : isIncoming
+                            ? 'Swap Proposal · Action Required'
+                            : 'Swap Proposal · Waiting Acceptance';
 
-    final statusColor = isConfirmed
+    final statusColor = (isConfirmed || isCompleted)
         ? AppColors.sageGreen
-        : (isDeclined || isCancelled)
-            ? AppColors.mutedGrey
-            : AppColors.royalPlum;
+        : isDisputed
+            ? AppColors.error
+            : (isDeclined || isCancelled)
+                ? AppColors.mutedGrey
+                : AppColors.royalPlum;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),

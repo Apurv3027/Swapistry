@@ -75,21 +75,36 @@ rules_version = '2';
 // Fields:
 //   - requesterUid: string (required, == request.auth.uid on create, immutable)
 //   - recipientUid: string (required, != requesterUid, immutable)
-//   - participants: list<string> (required, [requesterUid, recipientUid], immutable)
+//   - participants: list<string> (required, [requesterUid, recipientUid] on create;
+//       2-element pair [requesterUid, recipientUid] or legacy [recipientUid, requesterUid] on update, immutable)
 //   - requesterName: string (required, <= 100 chars, immutable)
-//   - requesterPhotoUrl: string (required, <= 2048 chars, http/https URL or empty, immutable)
+//   - requesterPhotoUrl: string (required on create, <= 2048 chars, http/https URL or empty, immutable)
 //   - recipientName: string (required, <= 100 chars, immutable)
-//   - recipientPhotoUrl: string (required, <= 2048 chars, http/https URL or empty, immutable)
+//   - recipientPhotoUrl: string (required on create, <= 2048 chars, http/https URL or empty, immutable)
 //   - requesterOffersSkill: string (required, 1..100 chars, immutable)
 //   - recipientOffersSkill: string (required, 1..100 chars, immutable)
-//   - matchScore: number (required, 0..100, immutable)
-//   - message: string (required, <= 400 chars, immutable)
+//   - matchScore: number (required on create, 0..100, immutable)
+//   - sessionDuration: string (required on create, 1..40 chars; legacy absent/empty tolerated if unchanged, immutable)
+//   - exchangeType: string (required on create, 1..60 chars; legacy absent/empty tolerated if unchanged, immutable)
+//   - sessionMode: string (required on create, <= 30 chars; 1..30 chars on schedule/reschedule)
+//   - meetingNote: string (required on create, <= 300 chars)
+//   - message: string (required on create, <= 400 chars, immutable)
 //   - requesterAccepted: bool (required, == true on create, immutable)
 //   - recipientAccepted: bool (required, == false on create; true only on recipient accept)
-//   - status: string (required, == 'pending' on create; transitions pending -> active/declined/cancelled)
+//   - requesterCompleted: bool (required == false on create; requester may set true once mutually accepted)
+//   - recipientCompleted: bool (required == false on create; recipient may set true once mutually accepted)
+//   - status: string (required, == 'pending' on create; canonical ['pending', 'accepted',
+//       'scheduled', 'in_progress', 'completed', 'rejected', 'cancelled', 'disputed']
+//       plus legacy ['active', 'declined'])
+//   - disputedByUid: string (required == '' on create; == request.auth.uid on dispute)
+//   - disputeReason: string (required == '' on create; 1..500 chars on dispute)
+//   - scheduledAt: timestamp (absent on create; timestamp on schedule/reschedule; null tolerated on legacy docs)
+//   - startedAt: timestamp (absent on create; == request.time on start session; null tolerated on legacy docs)
+//   - completedAt: timestamp (absent on create; == request.time when both sides confirm completion; null tolerated on legacy docs)
+//   - activatedAt: timestamp (absent on create; == request.time on recipient accept; null tolerated on legacy docs)
+//   - statusHistory: list<map> (required on create, 1..20 entries; entry {status, actorUid, note <= 600, timestamp})
 //   - createdAt: timestamp (required, == request.time on create, immutable)
 //   - updatedAt: timestamp (required, == request.time on create/update)
-//   - activatedAt: timestamp (optional, absent on create; == request.time on recipient accept)
 //
 // Collection: conversations
 // Document ID: {conversationId} (must equal participants[0] + '_' + participants[1])
@@ -478,8 +493,88 @@ service cloud.firestore {
         data.createdAt is timestamp && data.createdAt == request.time;
     }
 
-    function isValidSwap(data) {
-      let baseFields = [
+    function isValidSwapStatus(status) {
+      return status is string &&
+        status in [
+          'pending',
+          'accepted',
+          'scheduled',
+          'in_progress',
+          'completed',
+          'rejected',
+          'cancelled',
+          'disputed',
+          'active',
+          'declined'
+        ];
+    }
+
+    function isValidSwapHistoryEntry(entry) {
+      return entry is map &&
+        entry.keys().hasOnly(['status', 'actorUid', 'note', 'timestamp']) &&
+        entry.keys().hasAll(['status', 'actorUid', 'note', 'timestamp']) &&
+        isValidSwapStatus(entry.status) &&
+        entry.actorUid is string &&
+        entry.actorUid.size() > 0 &&
+        entry.actorUid.size() <= 128 &&
+        entry.note is string &&
+        entry.note.size() <= 600 &&
+        entry.timestamp is timestamp;
+    }
+
+    function isValidSwapCoreFields(data) {
+      return data.requesterUid is string &&
+        data.requesterUid.size() > 0 &&
+        data.requesterUid.size() <= 128 &&
+        data.recipientUid is string &&
+        data.recipientUid.size() > 0 &&
+        data.recipientUid.size() <= 128 &&
+        data.requesterUid != data.recipientUid &&
+        data.participants is list &&
+        data.participants.size() == 2 &&
+        data.requesterUid in data.participants &&
+        data.recipientUid in data.participants &&
+        data.requesterName is string &&
+        data.requesterName.size() <= 100 &&
+        (!('requesterPhotoUrl' in data) ||
+          (data.requesterPhotoUrl is string &&
+            data.requesterPhotoUrl.size() <= 2048 &&
+            (data.requesterPhotoUrl == '' || isValidUrl(data.requesterPhotoUrl)))) &&
+        data.recipientName is string &&
+        data.recipientName.size() <= 100 &&
+        (!('recipientPhotoUrl' in data) ||
+          (data.recipientPhotoUrl is string &&
+            data.recipientPhotoUrl.size() <= 2048 &&
+            (data.recipientPhotoUrl == '' || isValidUrl(data.recipientPhotoUrl)))) &&
+        data.requesterOffersSkill is string &&
+        data.requesterOffersSkill.size() > 0 &&
+        data.requesterOffersSkill.size() <= 100 &&
+        data.recipientOffersSkill is string &&
+        data.recipientOffersSkill.size() > 0 &&
+        data.recipientOffersSkill.size() <= 100 &&
+        (!('matchScore' in data) ||
+          (data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100)) &&
+        (!('sessionMode' in data) ||
+          (data.sessionMode is string && data.sessionMode.size() <= 30)) &&
+        (!('meetingNote' in data) ||
+          (data.meetingNote is string && data.meetingNote.size() <= 300)) &&
+        (!('message' in data) ||
+          (data.message is string && data.message.size() <= 400)) &&
+        data.requesterAccepted is bool &&
+        data.recipientAccepted is bool &&
+        (!('requesterCompleted' in data) || data.requesterCompleted is bool) &&
+        (!('recipientCompleted' in data) || data.recipientCompleted is bool) &&
+        isValidSwapStatus(data.status) &&
+        (!('disputedByUid' in data) ||
+          (data.disputedByUid is string && data.disputedByUid.size() <= 128)) &&
+        (!('disputeReason' in data) ||
+          (data.disputeReason is string && data.disputeReason.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSwapCreate(data) {
+      let createFields = [
         'requesterUid',
         'recipientUid',
         'participants',
@@ -490,7 +585,65 @@ service cloud.firestore {
         'requesterOffersSkill',
         'recipientOffersSkill',
         'matchScore',
+        'sessionDuration',
+        'exchangeType',
+        'sessionMode',
+        'meetingNote',
         'message',
+        'requesterAccepted',
+        'recipientAccepted',
+        'requesterCompleted',
+        'recipientCompleted',
+        'status',
+        'disputedByUid',
+        'disputeReason',
+        'statusHistory',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(createFields) &&
+        hasRequiredFields(createFields) &&
+        isValidSwapCoreFields(data) &&
+        data.requesterUid == request.auth.uid &&
+        data.participants[0] == data.requesterUid &&
+        data.participants[1] == data.recipientUid &&
+        data.sessionDuration is string &&
+        data.sessionDuration.size() > 0 &&
+        data.sessionDuration.size() <= 40 &&
+        data.exchangeType is string &&
+        data.exchangeType.size() > 0 &&
+        data.exchangeType.size() <= 60 &&
+        data.requesterAccepted == true &&
+        data.recipientAccepted == false &&
+        data.requesterCompleted == false &&
+        data.recipientCompleted == false &&
+        data.disputedByUid == '' &&
+        data.disputeReason == '' &&
+        data.status == 'pending' &&
+        !('activatedAt' in data) &&
+        !('scheduledAt' in data) &&
+        !('startedAt' in data) &&
+        !('completedAt' in data) &&
+        data.statusHistory is list &&
+        data.statusHistory.size() >= 1 &&
+        data.statusHistory.size() <= 20 &&
+        isValidSwapHistoryEntry(data.statusHistory[data.statusHistory.size() - 1]) &&
+        data.statusHistory[data.statusHistory.size() - 1].status == 'pending' &&
+        data.statusHistory[data.statusHistory.size() - 1].actorUid == request.auth.uid &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSwapUpdate(data) {
+      let baseRequiredFields = [
+        'requesterUid',
+        'recipientUid',
+        'participants',
+        'requesterName',
+        'recipientName',
+        'requesterOffersSkill',
+        'recipientOffersSkill',
         'requesterAccepted',
         'recipientAccepted',
         'status',
@@ -509,46 +662,69 @@ service cloud.firestore {
         'requesterOffersSkill',
         'recipientOffersSkill',
         'matchScore',
+        'sessionDuration',
+        'exchangeType',
+        'sessionMode',
+        'meetingNote',
         'message',
         'requesterAccepted',
         'recipientAccepted',
+        'requesterCompleted',
+        'recipientCompleted',
         'status',
+        'disputedByUid',
+        'disputeReason',
+        'scheduledAt',
+        'startedAt',
+        'completedAt',
+        'activatedAt',
+        'statusHistory',
         'createdAt',
-        'updatedAt',
-        'activatedAt'
+        'updatedAt'
       ];
 
-      return hasOnlyAllowedFields(allAllowedFields) &&
-        hasRequiredFields(baseFields) &&
-        data.requesterUid is string && data.requesterUid.size() > 0 &&
-          data.requesterUid.size() <= 128 &&
-        data.recipientUid is string && data.recipientUid.size() > 0 &&
-          data.recipientUid.size() <= 128 &&
-        data.requesterUid != data.recipientUid &&
-        data.participants is list && data.participants.size() == 2 &&
-          data.participants[0] == data.requesterUid &&
-          data.participants[1] == data.recipientUid &&
-        data.requesterName is string && data.requesterName.size() <= 100 &&
-        data.requesterPhotoUrl is string && data.requesterPhotoUrl.size() <= 2048 &&
-          (data.requesterPhotoUrl == '' || isValidUrl(data.requesterPhotoUrl)) &&
-        data.recipientName is string && data.recipientName.size() <= 100 &&
-        data.recipientPhotoUrl is string && data.recipientPhotoUrl.size() <= 2048 &&
-          (data.recipientPhotoUrl == '' || isValidUrl(data.recipientPhotoUrl)) &&
-        data.requesterOffersSkill is string &&
-          data.requesterOffersSkill.size() > 0 &&
-          data.requesterOffersSkill.size() <= 100 &&
-        data.recipientOffersSkill is string &&
-          data.recipientOffersSkill.size() > 0 &&
-          data.recipientOffersSkill.size() <= 100 &&
-        data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100 &&
-        data.message is string && data.message.size() <= 400 &&
-        data.requesterAccepted is bool &&
-        data.recipientAccepted is bool &&
-        data.status is string &&
-          data.status in ['pending', 'active', 'declined', 'cancelled', 'completed'] &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp &&
-        (!('activatedAt' in data) || data.activatedAt is timestamp);
+      return request.resource.data.diff(resource.data).addedKeys().hasOnly(allAllowedFields) &&
+        request.resource.data.diff(resource.data).removedKeys().size() == 0 &&
+        hasRequiredFields(baseRequiredFields) &&
+        isValidSwapCoreFields(data) &&
+        (!('sessionDuration' in data) ||
+          (data.sessionDuration is string &&
+            data.sessionDuration.size() <= 40 &&
+            (data.sessionDuration.size() > 0 ||
+              ('sessionDuration' in resource.data && resource.data.sessionDuration == '')))) &&
+        (!('exchangeType' in data) ||
+          (data.exchangeType is string &&
+            data.exchangeType.size() <= 60 &&
+            (data.exchangeType.size() > 0 ||
+              ('exchangeType' in resource.data && resource.data.exchangeType == '')))) &&
+        (!('activatedAt' in data) || data.activatedAt == null || data.activatedAt is timestamp) &&
+        (!('scheduledAt' in data) || data.scheduledAt == null || data.scheduledAt is timestamp) &&
+        (!('startedAt' in data) || data.startedAt == null || data.startedAt is timestamp) &&
+        (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp) &&
+        (!('statusHistory' in data) ||
+          (data.statusHistory is list && data.statusHistory.size() <= 20));
+    }
+
+    function isSwapBothAccepted() {
+      return resource.data.requesterAccepted == true &&
+        resource.data.recipientAccepted == true;
+    }
+
+    function isSwapRequesterCompleted(docData) {
+      return ('requesterCompleted' in docData) && docData.requesterCompleted == true;
+    }
+
+    function isSwapRecipientCompleted(docData) {
+      return ('recipientCompleted' in docData) && docData.recipientCompleted == true;
+    }
+
+    function isValidModifiedSwapStatusHistory() {
+      let history = request.resource.data.statusHistory;
+      return history is list &&
+        history.size() >= 1 &&
+        history.size() <= 20 &&
+        isValidSwapHistoryEntry(history[history.size() - 1]) &&
+        history[history.size() - 1].actorUid == request.auth.uid;
     }
 
     // Check if authenticated user is a participant of the parent conversation
@@ -902,27 +1078,18 @@ service cloud.firestore {
     }
 
     // Skill swaps (participant-only reads, requester-initiated pending creation,
-    // strict mutual-acceptance / decline / cancel state transitions).
+    // and strict lifecycle state transitions for accept, reject/decline, cancel,
+    // schedule/reschedule, start session, dual-confirmation complete, and dispute).
     match /swaps/{swapId} {
       allow read: if isAuthenticated() &&
         request.auth.uid in resource.data.participants;
 
       allow create: if isAuthenticated() &&
-        isValidSwap(request.resource.data) &&
-        !('activatedAt' in request.resource.data) &&
-        request.resource.data.requesterUid == request.auth.uid &&
-        request.resource.data.recipientUid != request.auth.uid &&
-        request.resource.data.participants[0] == request.auth.uid &&
-        request.resource.data.participants[1] == request.resource.data.recipientUid &&
-        request.resource.data.requesterAccepted == true &&
-        request.resource.data.recipientAccepted == false &&
-        request.resource.data.status == 'pending' &&
-        request.resource.data.createdAt == request.time &&
-        request.resource.data.updatedAt == request.time;
+        isValidSwapCreate(request.resource.data);
 
       allow update: if isAuthenticated() &&
-        isValidSwap(request.resource.data) &&
-        resource.data.status == 'pending' &&
+        request.auth.uid in resource.data.participants &&
+        isValidSwapUpdate(request.resource.data) &&
         areImmutableFieldsUnchanged([
           'requesterUid',
           'recipientUid',
@@ -934,32 +1101,106 @@ service cloud.firestore {
           'requesterOffersSkill',
           'recipientOffersSkill',
           'matchScore',
+          'sessionDuration',
+          'exchangeType',
           'message',
           'requesterAccepted',
           'createdAt'
         ]) &&
         request.resource.data.updatedAt == request.time &&
+        (!('statusHistory' in request.resource.data.diff(resource.data).affectedKeys()) ||
+          isValidModifiedSwapStatusHistory()) &&
         (
-          // Recipient accepts the pending swap request -> becomes active
-          (request.auth.uid == resource.data.recipientUid &&
+          // 1. Accept: recipient accepts pending swap -> becomes accepted
+          (resource.data.status == 'pending' &&
+            request.auth.uid == resource.data.recipientUid &&
             resource.data.requesterAccepted == true &&
             request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['recipientAccepted', 'status', 'activatedAt', 'updatedAt']) &&
+              .hasOnly(['recipientAccepted', 'status', 'activatedAt', 'updatedAt', 'statusHistory']) &&
             request.resource.data.recipientAccepted == true &&
-            request.resource.data.status == 'active' &&
+            request.resource.data.status == 'accepted' &&
             request.resource.data.activatedAt == request.time) ||
-          // Recipient declines the pending swap request
-          (request.auth.uid == resource.data.recipientUid &&
+          // 2. Reject / Decline: recipient rejects or declines pending swap
+          (resource.data.status == 'pending' &&
+            request.auth.uid == resource.data.recipientUid &&
             request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['status', 'updatedAt']) &&
-            request.resource.data.recipientAccepted == false &&
-            request.resource.data.status == 'declined') ||
-          // Requester cancels their own pending swap request
-          (request.auth.uid == resource.data.requesterUid &&
+              .hasOnly(['status', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status in ['rejected', 'declined'] &&
+            request.resource.data.recipientAccepted == false) ||
+          // 3. Cancel: requester cancels pending swap OR participant cancels mutually accepted ongoing swap
+          (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'cancelled' &&
+            ((resource.data.status == 'pending' &&
+                request.auth.uid == resource.data.requesterUid) ||
+              (resource.data.status in ['accepted', 'active', 'scheduled', 'in_progress'] &&
+                isSwapBothAccepted()))) ||
+          // 4. Schedule / Reschedule: participant sets schedule for accepted/scheduled swap
+          (resource.data.status in ['accepted', 'active', 'scheduled'] &&
+            isSwapBothAccepted() &&
             request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['status', 'updatedAt']) &&
-            request.resource.data.recipientAccepted == false &&
-            request.resource.data.status == 'cancelled')
+              .hasOnly(['status', 'scheduledAt', 'sessionMode', 'meetingNote', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'scheduled' &&
+            request.resource.data.scheduledAt is timestamp &&
+            request.resource.data.sessionMode is string &&
+            request.resource.data.sessionMode.size() > 0 &&
+            request.resource.data.sessionMode.size() <= 30 &&
+            request.resource.data.meetingNote is string &&
+            request.resource.data.meetingNote.size() <= 300) ||
+          // 5. Start Session: participant starts accepted/scheduled swap -> in_progress
+          (resource.data.status in ['accepted', 'active', 'scheduled'] &&
+            isSwapBothAccepted() &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'startedAt', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'in_progress' &&
+            request.resource.data.startedAt == request.time) ||
+          // 6. Complete (Dual-Confirmation): each side marks own flag; second side marks completed
+          (resource.data.status in ['accepted', 'active', 'scheduled', 'in_progress'] &&
+            isSwapBothAccepted() &&
+            (
+              // 6a. Requester marks completed
+              (request.auth.uid == resource.data.requesterUid &&
+                !isSwapRequesterCompleted(resource.data) &&
+                request.resource.data.requesterCompleted == true &&
+                isSwapRecipientCompleted(request.resource.data) == isSwapRecipientCompleted(resource.data) &&
+                (
+                  (!isSwapRecipientCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['requesterCompleted', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == resource.data.status) ||
+                  (isSwapRecipientCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['requesterCompleted', 'status', 'completedAt', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == 'completed' &&
+                    request.resource.data.completedAt == request.time)
+                )) ||
+              // 6b. Recipient marks completed
+              (request.auth.uid == resource.data.recipientUid &&
+                !isSwapRecipientCompleted(resource.data) &&
+                request.resource.data.recipientCompleted == true &&
+                isSwapRequesterCompleted(request.resource.data) == isSwapRequesterCompleted(resource.data) &&
+                (
+                  (!isSwapRequesterCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['recipientCompleted', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == resource.data.status) ||
+                  (isSwapRequesterCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['recipientCompleted', 'status', 'completedAt', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == 'completed' &&
+                    request.resource.data.completedAt == request.time)
+                ))
+            )) ||
+          // 7. Dispute: participant raises issue on mutually accepted ongoing swap
+          (resource.data.status in ['accepted', 'active', 'scheduled', 'in_progress'] &&
+            isSwapBothAccepted() &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'disputedByUid', 'disputeReason', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'disputed' &&
+            request.resource.data.disputedByUid == request.auth.uid &&
+            request.resource.data.disputeReason is string &&
+            request.resource.data.disputeReason.size() > 0 &&
+            request.resource.data.disputeReason.size() <= 500)
         );
 
       allow delete: if false;

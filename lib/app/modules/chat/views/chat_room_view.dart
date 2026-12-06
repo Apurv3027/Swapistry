@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/swap_model.dart';
+import '../../../routes/app_routes.dart';
 import '../../matches/widgets/swap_request_dialog.dart';
 import '../controllers/chat_room_controller.dart';
 import '../widgets/chat_message_bubble.dart';
@@ -30,6 +31,9 @@ class ChatRoomView extends GetView<ChatRoomController> {
       match: match,
       skillYouOffer: draft.skillYouOffer,
       skillYouWant: draft.skillYouWant,
+      sessionDuration: draft.sessionDuration,
+      exchangeType: draft.exchangeType,
+      sessionMode: draft.sessionMode,
       message: draft.message,
     );
   }
@@ -363,13 +367,22 @@ class ChatRoomView extends GetView<ChatRoomController> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Active Swap: You teach ${openSwap.skillYouTeach(myUid)} · Learn ${openSwap.skillYouLearn(myUid)}',
+                '${openSwap.statusLabel}: You teach ${openSwap.skillYouTeach(myUid)} · Learn ${openSwap.skillYouLearn(myUid)}',
                 style: const TextStyle(
                   color: AppColors.darkPlum,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: () => Get.toNamed(AppRoutes.swaps),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: const Text('Manage', style: TextStyle(fontSize: 12)),
             ),
           ],
         ),

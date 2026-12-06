@@ -188,6 +188,9 @@ class MatchesController extends GetxController {
     required SmartMatchResult match,
     required String skillYouOffer,
     required String skillYouWant,
+    String sessionDuration = '2 hours',
+    String exchangeType = SwapExchangeTypes.direct,
+    String sessionMode = SwapSessionModes.online,
     String message = '',
   }) async {
     final me = currentUser.value;
@@ -208,6 +211,9 @@ class MatchesController extends GetxController {
         requesterOffersSkill: skillYouOffer,
         recipientOffersSkill: skillYouWant,
         matchScore: match.score,
+        sessionDuration: sessionDuration,
+        exchangeType: exchangeType,
+        sessionMode: sessionMode,
         message: message,
       );
       AppSnackbar.success(
