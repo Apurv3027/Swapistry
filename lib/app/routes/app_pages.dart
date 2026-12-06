@@ -6,9 +6,16 @@ import '../modules/auth/views/email_verification_view.dart';
 import '../modules/auth/views/forgot_password_view.dart';
 import '../modules/auth/views/login_view.dart';
 import '../modules/auth/views/register_view.dart';
+import '../modules/chat/bindings/chat_binding.dart';
+import '../modules/chat/views/chat_list_view.dart';
+import '../modules/chat/views/chat_room_view.dart';
 import '../modules/dashboard/bindings/dashboard_binding.dart';
 import '../modules/dashboard/views/dashboard_view.dart';
+import '../modules/explore/bindings/explore_binding.dart';
+import '../modules/explore/views/explore_view.dart';
 import '../modules/intro/bindings/intro_binding.dart';
+import '../modules/matches/bindings/matches_binding.dart';
+import '../modules/matches/views/matches_view.dart';
 import '../modules/intro/views/intro_view.dart';
 import '../modules/onboarding/bindings/onboarding_binding.dart';
 import '../modules/onboarding/views/onboarding_view.dart';
@@ -16,6 +23,8 @@ import '../modules/skills/bindings/skills_binding.dart';
 import '../modules/skills/views/skills_management_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
+import '../modules/swaps/bindings/swaps_binding.dart';
+import '../modules/swaps/views/swaps_view.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -97,6 +106,44 @@ class AppPages {
       transition: Transition.fadeIn,
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.explore,
+      page: () => const ExploreView(),
+      binding: ExploreBinding(),
+      transition: Transition.fadeIn,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.matches,
+      page: () => const MatchesView(),
+      binding: MatchesBinding(),
+      transition: Transition.fadeIn,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.swaps,
+      page: () => const SwapsView(),
+      binding: SwapsBinding(),
+      transition: Transition.cupertino,
+      duration: const Duration(milliseconds: 300),
+    ),
+    _buildPage(
+      name: AppRoutes.chats,
+      page: () => const ChatListView(),
+      binding: ChatListBinding(),
+      transition: Transition.fadeIn,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    ),
+    _buildPage(
+      name: AppRoutes.chatRoom,
+      page: () => const ChatRoomView(),
+      binding: ChatRoomBinding(),
+      transition: Transition.cupertino,
+      duration: const Duration(milliseconds: 300),
     ),
     _buildPage(
       name: AppRoutes.skillsManagement,

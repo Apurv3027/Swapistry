@@ -6,6 +6,7 @@ import '../../../core/theme/app_snackbar.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/user_repository.dart';
+import '../../../data/services/push_notification_service.dart';
 import '../../../routes/app_routes.dart';
 
 class DashboardController extends GetxController {
@@ -13,7 +14,12 @@ class DashboardController extends GetxController {
   final UserRepository _userRepository = Get.find<UserRepository>();
 
   final isLoading = true.obs;
+  final currentTab = 0.obs; // 0 = Explore, 1 = Matches, 2 = Chat, 3 = Profile
   final userProfile = Rxn<UserModel>();
+
+  void setTab(int index) {
+    currentTab.value = index.clamp(0, 3);
+  }
 
   StreamSubscription<UserModel?>? _profileSubscription;
 
@@ -34,6 +40,10 @@ class DashboardController extends GetxController {
     if (user == null) {
       Get.offAllNamed(AppRoutes.login);
       return;
+    }
+
+    if (Get.isRegistered<PushNotificationService>()) {
+      Get.find<PushNotificationService>().bindUser(user.uid);
     }
 
     isLoading.value = true;
@@ -61,7 +71,11 @@ class DashboardController extends GetxController {
 
     try {
       if (userProfile.value == null) {
-        isLoading.value = true;
+        if (Get.isRegistered<PushNotificationService>()) {
+      Get.find<PushNotificationService>().bindUser(user.uid);
+    }
+
+    isLoading.value = true;
       }
       userProfile.value = await _userRepository.getUser(user.uid);
       if (_profileSubscription == null) {
@@ -76,6 +90,9 @@ class DashboardController extends GetxController {
 
   Future<void> logout() async {
     await _profileSubscription?.cancel();
+    if (Get.isRegistered<PushNotificationService>()) {
+      await Get.find<PushNotificationService>().unbindUser();
+    }
     await _authRepository.logout();
     Get.offAllNamed(AppRoutes.login);
   }

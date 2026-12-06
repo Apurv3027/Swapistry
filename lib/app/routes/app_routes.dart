@@ -7,5 +7,10 @@ abstract class AppRoutes {
   static const emailVerification = '/email-verification';
   static const onboarding = '/onboarding';
   static const dashboard = '/dashboard';
+  static const explore = '/explore';
+  static const matches = '/matches';
+  static const swaps = '/swaps';
+  static const chats = '/chats';
+  static const chatRoom = '/chat-room';
   static const skillsManagement = '/skills-management';
 }

@@ -15,14 +15,29 @@ import 'package:swapistry/app/modules/auth/widgets/auth_primary_button.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_scaffold.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_text_field.dart';
 import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
+import 'package:swapistry/app/data/models/chat_model.dart';
+import 'package:swapistry/app/data/models/swap_model.dart';
+import 'package:swapistry/app/modules/chat/controllers/chat_list_controller.dart';
+import 'package:swapistry/app/modules/chat/controllers/chat_room_controller.dart';
+import 'package:swapistry/app/modules/chat/views/chat_list_view.dart';
+import 'package:swapistry/app/modules/chat/views/chat_room_view.dart';
 import 'package:swapistry/app/modules/dashboard/widgets/profile_statistics_section.dart';
+import 'package:swapistry/app/modules/explore/controllers/explore_controller.dart';
+import 'package:swapistry/app/modules/explore/models/explore_models.dart';
+import 'package:swapistry/app/modules/explore/views/explore_view.dart';
 import 'package:swapistry/app/modules/intro/controllers/intro_controller.dart';
+import 'package:swapistry/app/modules/matches/controllers/matches_controller.dart';
+import 'package:swapistry/app/modules/matches/models/smart_match_model.dart';
+import 'package:swapistry/app/modules/matches/views/matches_view.dart';
+import 'package:swapistry/app/modules/matches/widgets/swap_request_dialog.dart';
 import 'package:swapistry/app/modules/intro/views/intro_view.dart';
 import 'package:swapistry/app/modules/skills/controllers/skills_controller.dart';
 import 'package:swapistry/app/modules/skills/views/skills_management_view.dart';
 import 'package:swapistry/app/modules/skills/widgets/skill_detail_card.dart';
 import 'package:swapistry/app/modules/skills/widgets/skill_form_sheet.dart';
 import 'package:swapistry/app/modules/splash/views/splash_view.dart';
+import 'package:swapistry/app/modules/swaps/controllers/swaps_controller.dart';
+import 'package:swapistry/app/modules/swaps/views/swaps_view.dart';
 import 'package:swapistry/app/routes/app_pages.dart';
 import 'package:swapistry/app/routes/app_routes.dart';
 import 'package:swapistry/app/widgets/confirm_logout_dialog.dart';
@@ -840,5 +855,1121 @@ void main() {
     expect(updatedSkill!.teachingMode, 'Online');
     expect(updatedSkill!.availability, 'Weekends');
     expect(updatedSkill!.sessionDuration, '1 hour');
+  });
+
+  test('ExploreQueryParser and ExploreEngine filter, match, and sort candidates', () {
+    expect(
+      AppPages.routes.map((p) => p.name),
+      contains(AppRoutes.explore),
+    );
+
+    final parsedNear = ExploreQueryParser.parse('Flutter developers near me');
+    expect(parsedNear.terms, ['flutter']);
+    expect(parsedNear.nearMe, isTrue);
+
+    expect(ExploreQueryParser.parse('UI/UX designers').terms, ['ui/ux']);
+    expect(ExploreQueryParser.parse('People teaching Python').terms, ['python']);
+    expect(ExploreQueryParser.parse('Guitar lessons').terms, ['guitar']);
+    expect(
+      ExploreQueryParser.parse('Photography mentors').terms,
+      ['photography'],
+    );
+
+    final me = UserModel(
+      uid: 'me',
+      fullName: 'Current User',
+      email: 'me@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0225,
+        longitude: 72.5714,
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 'my_t1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Advanced',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'my_l1',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+
+    final nearMentor = UserModel(
+      uid: 'u1',
+      fullName: 'Aarav Patel',
+      email: 'aarav@example.com',
+      authProvider: 'email',
+      createdAt: DateTime(2026, 10, 1),
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0350, // ~1.8 km away
+        longitude: 72.5800,
+      ),
+      statistics: const ProfileStatistics(averageRating: 4.8, ratingCount: 14),
+      teachingSkills: [
+        const SkillModel(
+          id: 's1',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Expert',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+
+    final farMentor = UserModel(
+      uid: 'u2',
+      fullName: 'Maya Rao',
+      email: 'maya@example.com',
+      authProvider: 'email',
+      createdAt: DateTime(2026, 11, 20),
+      location: UserModel.buildLocationMap(
+        city: 'Mumbai',
+        country: 'India',
+        latitude: 19.0760,
+        longitude: 72.8777,
+      ),
+      statistics: const ProfileStatistics(averageRating: 4.9, ratingCount: 20),
+      teachingSkills: [
+        const SkillModel(
+          id: 's2',
+          name: 'Guitar',
+          category: 'Music',
+          experience: 'Intermediate',
+          teachingMode: 'Online',
+          availability: 'Today',
+        ).toMap(),
+      ],
+    );
+
+    final allUsers = [me, nearMentor, farMentor];
+
+    // Best match ranks reciprocal Flutter match first and excludes self
+    final bestMatches = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      sort: ExploreSortOption.bestMatch,
+    );
+    expect(bestMatches.length, 2);
+    expect(bestMatches.first.user.uid, 'u1');
+    expect(bestMatches.first.isReciprocalMatch, isTrue);
+
+    // Distance filter 5 km keeps only nearMentor
+    final within5Km = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      filters: const ExploreFilterState(distanceKm: 5),
+    );
+    expect(within5Km.map((c) => c.user.uid), ['u1']);
+
+    // Rating 4.5+, Session Offline, Category Programming
+    final filteredProgramming = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      filters: const ExploreFilterState(
+        minRating: 4.5,
+        sessionType: 'Offline',
+        category: 'Programming',
+        availability: 'Weekends',
+        experience: 'Expert',
+      ),
+    );
+    expect(filteredProgramming.map((c) => c.user.uid), ['u1']);
+
+    // Highest rated & Recently joined put Maya first
+    final highestRated = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      sort: ExploreSortOption.highestRated,
+    );
+    expect(highestRated.first.user.uid, 'u2');
+
+    final recentlyJoined = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      sort: ExploreSortOption.recentlyJoined,
+    );
+    expect(recentlyJoined.first.user.uid, 'u2');
+
+    // Search "Guitar lessons" finds Maya
+    final guitarSearch = ExploreEngine.discover(
+      allUsers: allUsers,
+      currentUser: me,
+      query: 'Guitar lessons',
+    );
+    expect(guitarSearch.map((c) => c.user.uid), ['u2']);
+  });
+
+  testWidgets('ExploreView renders search, filters, mentor cards, and detail sheet', (
+    WidgetTester tester,
+  ) async {
+    final exploreController = ExploreController(autoLoad: false);
+    exploreController.currentUser.value = UserModel(
+      uid: 'me',
+      fullName: 'Current User',
+      email: 'me@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+      learningSkills: [
+        const SkillModel(
+          id: 'my_l1',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+    exploreController.allUsers.assignAll([
+      UserModel(
+        uid: 'u1',
+        fullName: 'Aarav Patel',
+        email: 'aarav@example.com',
+        authProvider: 'email',
+        bio: 'Senior mobile engineer passionate about teaching Flutter.',
+        location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+        statistics: const ProfileStatistics(averageRating: 4.8, ratingCount: 10),
+        teachingSkills: [
+          const SkillModel(
+            id: 's1',
+            name: 'Flutter Development',
+            category: 'Programming',
+            experience: 'Expert',
+            teachingExperience: '3+ years',
+            description: 'Flutter app development',
+            teachingMode: 'Both',
+            availability: 'Weekends',
+            sessionDuration: '1 hour',
+          ).toMap(),
+        ],
+      ),
+    ]);
+    Get.put<ExploreController>(exploreController);
+    addTearDown(() => Get.delete<ExploreController>());
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(360, 640)),
+        child: GetMaterialApp(
+          theme: AppTheme.light,
+          home: const ExploreView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Explore Skills'), findsOneWidget);
+    expect(find.text('1 skill partner found'), findsOneWidget);
+    expect(find.text('Aarav Patel'), findsOneWidget);
+    expect(find.text('Flutter developers near me'), findsOneWidget);
+
+    await tester.tap(find.text('View Profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skill Partner Profile'), findsOneWidget);
+    expect(find.text('Skills They Teach'), findsOneWidget);
+  });
+
+  test('SmartMatchingEngine scores complementary skills with weighted formula', () {
+    const breakdown = MatchScoreBreakdown(
+      skillScore: 100,
+      locationScore: 80,
+      experienceScore: 60,
+      availabilityScore: 100,
+      ratingScore: 50,
+    );
+    // 0.40*100 + 0.20*80 + 0.15*60 + 0.15*100 + 0.10*50 = 40 + 16 + 9 + 15 + 5 = 85
+    expect(breakdown.totalScore, closeTo(85.0, 0.001));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0225,
+        longitude: 72.5714,
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 't-flutter',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Intermediate',
+          teachingExperience: '2 years',
+          description: 'Cross-platform Flutter apps',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+          sessionDuration: '1 hour',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l-uiux',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+    );
+
+    final sophia = UserModel(
+      uid: 'sophia',
+      fullName: 'Sophia Chen',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Ahmedabad',
+        country: 'India',
+        latitude: 23.0300,
+        longitude: 72.5800,
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 's-uiux',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Intermediate',
+          teachingExperience: '3 years',
+          description: 'Figma systems and prototypes',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+          sessionDuration: '1 hour',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 's-flutter',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Beginner',
+          teachingMode: 'Both',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      statistics: const ProfileStatistics(
+        averageRating: 4.9,
+        totalSessionsCompleted: 10,
+      ),
+    );
+
+    final oneWayMentor = UserModel(
+      uid: 'liam',
+      fullName: 'Liam OneWay',
+      email: 'liam@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(
+        city: 'Mumbai',
+        country: 'India',
+      ),
+      teachingSkills: [
+        const SkillModel(
+          id: 'l-teach-ui',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Expert',
+          teachingMode: 'Online',
+          availability: 'Weekdays',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l-learn-piano',
+          name: 'Piano',
+          category: 'Music',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+
+    final results = SmartMatchingEngine.recommend(
+      currentUser: apurv,
+      candidates: [apurv, oneWayMentor, sophia],
+    );
+
+    expect(results.length, 2);
+    expect(results.first.partner.uid, 'sophia');
+    expect(results.first.isPerfectMatch, isTrue);
+    expect(results.first.matchTierLabel, 'Perfect Skill Match');
+    expect(results.first.score, greaterThan(results.last.score));
+    expect(results.last.partner.uid, 'liam');
+    expect(results.last.isPerfectMatch, isFalse);
+
+    final perfectOnly = SmartMatchingEngine.recommend(
+      currentUser: apurv,
+      candidates: [apurv, oneWayMentor, sophia],
+      perfectMatchesOnly: true,
+    );
+    expect(perfectOnly.length, 1);
+    expect(perfectOnly.single.partner.uid, 'sophia');
+  });
+
+  test('SwapModel requires both users to accept before swap is active', () {
+    const pendingSwap = SwapModel(
+      id: 'swap-1',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: ['apurv', 'sophia'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Sophia Chen',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94.0,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.pending,
+    );
+
+    expect(pendingSwap.isPending, isTrue);
+    expect(pendingSwap.isBothAccepted, isFalse);
+    expect(pendingSwap.isConfirmedActive, isFalse);
+    expect(pendingSwap.isIncomingFor('sophia'), isTrue);
+    expect(pendingSwap.isOutgoingFor('apurv'), isTrue);
+
+    const activeNotAcceptedByRecipient = SwapModel(
+      id: 'swap-2',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: ['apurv', 'sophia'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Sophia Chen',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94.0,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.active,
+    );
+    expect(activeNotAcceptedByRecipient.isConfirmedActive, isFalse);
+
+    const confirmedSwap = SwapModel(
+      id: 'swap-3',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: ['apurv', 'sophia'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Sophia Chen',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94.0,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.active,
+    );
+    expect(confirmedSwap.isBothAccepted, isTrue);
+    expect(confirmedSwap.isConfirmedActive, isTrue);
+  });
+
+  test('AppPages registers matches route', () {
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.matches),
+      isTrue,
+    );
+  });
+
+  testWidgets('MatchesView separates recommendations, pending requests, and active swaps',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+      teachingSkills: [
+        const SkillModel(
+          id: 't-1',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Intermediate',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l-1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+    );
+
+    final sophia = UserModel(
+      uid: 'sophia',
+      fullName: 'Sophia Chen',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      location: UserModel.buildLocationMap(city: 'Ahmedabad', country: 'India'),
+      teachingSkills: [
+        const SkillModel(
+          id: 's-1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Intermediate',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 's-2',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Beginner',
+          teachingMode: 'Online',
+          availability: 'Weekends',
+        ).toMap(),
+      ],
+    );
+
+    const incomingPending = SwapModel(
+      id: 'swap-pending',
+      requesterUid: 'sophia',
+      recipientUid: 'apurv',
+      participants: ['sophia', 'apurv'],
+      requesterName: 'Sophia Chen',
+      recipientName: 'Apurv Patel',
+      requesterOffersSkill: 'UI/UX Design',
+      recipientOffersSkill: 'Flutter',
+      matchScore: 92,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.pending,
+    );
+
+    const confirmedSwap = SwapModel(
+      id: 'swap-active',
+      requesterUid: 'apurv',
+      recipientUid: 'maya',
+      participants: ['apurv', 'maya'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Maya Lin',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'Guitar',
+      matchScore: 88,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.active,
+    );
+
+    final matchesController = MatchesController(autoLoad: false);
+    matchesController.currentUser.value = apurv;
+    matchesController.allUsers.assignAll([apurv, sophia]);
+    matchesController.userSwaps.assignAll(const [incomingPending, confirmedSwap]);
+    Get.put<MatchesController>(matchesController);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const MatchesView(embedded: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Smart Matches'), findsOneWidget);
+    expect(find.text('For You (1)'), findsOneWidget);
+    expect(find.text('Requests (1)'), findsOneWidget);
+    expect(find.text('Active (1)'), findsOneWidget);
+    expect(find.text('Sophia Chen'), findsOneWidget);
+    expect(find.text('Perfect Skill Match'), findsOneWidget);
+
+    final breakdownFinder = find.text('Match Score Breakdown (S · L · E · A · R)');
+    await tester.ensureVisible(breakdownFinder);
+    await tester.tap(breakdownFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('Skills (40%)'), findsOneWidget);
+    expect(find.text('Location (20%)'), findsOneWidget);
+
+    final requestsTab = find.text('Requests (1)');
+    await tester.ensureVisible(requestsTab);
+    await tester.tap(requestsTab);
+    await tester.pumpAndSettle();
+    expect(find.text('Accept Swap'), findsOneWidget);
+    expect(find.text('Decline'), findsOneWidget);
+
+    final activeTab = find.text('Active (1)');
+    await tester.ensureVisible(activeTab);
+    await tester.tap(activeTab);
+    await tester.pumpAndSettle();
+    expect(find.text('Maya Lin'), findsOneWidget);
+    expect(find.text('Accepted · 2 hours'), findsOneWidget);
+  });
+
+  test('ConversationModel and UserPresenceModel compute IDs, typing, blocks, and status', () {
+    expect(
+      ConversationModel.buildConversationId('sophia', 'apurv'),
+      'apurv_sophia',
+    );
+    expect(
+      ConversationModel.buildConversationId('apurv', 'sophia'),
+      'apurv_sophia',
+    );
+
+    final now = DateTime(2026, 12, 2, 22, 30);
+    final conv = ConversationModel(
+      id: 'apurv_sophia',
+      participants: const ['apurv', 'sophia'],
+      participantProfiles: const {
+        'apurv': ConversationParticipantInfo(fullName: 'Apurv Patel'),
+        'sophia': ConversationParticipantInfo(fullName: 'Sophia Chen'),
+      },
+      unreadCounts: const {'apurv': 2, 'sophia': 0},
+      typingUpdatedAt: {
+        'sophia': now.subtract(const Duration(seconds: 2)),
+      },
+      blockedBy: const ['apurv'],
+      lastMessageText: 'Let us swap Flutter for UI/UX',
+      lastMessageAt: now,
+    );
+
+    expect(conv.partnerUid('apurv'), 'sophia');
+    expect(conv.partnerName('apurv'), 'Sophia Chen');
+    expect(conv.unreadCountFor('apurv'), 2);
+    expect(conv.isPartnerTyping('apurv', now: now), isTrue);
+    expect(
+      conv.isPartnerTyping('apurv', now: now.add(const Duration(seconds: 10))),
+      isFalse,
+    );
+    expect(conv.isBlocked, isTrue);
+    expect(conv.isBlockedByMe('apurv'), isTrue);
+    expect(conv.isBlockedByPartner('apurv'), isFalse);
+
+    final online = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: true,
+      lastSeen: now.subtract(const Duration(minutes: 1)),
+    );
+    expect(online.statusText(now: now), 'Online');
+
+    final offline = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: false,
+      lastSeen: now.subtract(const Duration(minutes: 12)),
+    );
+    expect(offline.statusText(now: now), 'Last seen 12m ago');
+  });
+
+  test('AppPages registers chat inbox and chat room routes', () {
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.chats),
+      isTrue,
+    );
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.chatRoom),
+      isTrue,
+    );
+  });
+
+  testWidgets('ChatListView renders conversations, unread badge, typing state, and search',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+    );
+
+    final controller = ChatListController(autoLoad: false);
+    controller.currentUser.value = apurv;
+    controller.conversations.assignAll([
+      ConversationModel(
+        id: 'apurv_sophia',
+        participants: const ['apurv', 'sophia'],
+        participantProfiles: const {
+          'apurv': ConversationParticipantInfo(fullName: 'Apurv Patel'),
+          'sophia': ConversationParticipantInfo(fullName: 'Sophia Chen'),
+        },
+        unreadCounts: const {'apurv': 3},
+        typingUpdatedAt: {'sophia': DateTime.now()},
+        lastMessageText: 'Sounds great!',
+        lastMessageAt: DateTime.now(),
+      ),
+    ]);
+    controller.presenceByUid['sophia'] = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: true,
+      lastSeen: DateTime.now(),
+    );
+    Get.put<ChatListController>(controller);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const ChatListView(embedded: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Messages'), findsOneWidget);
+    expect(find.text('Sophia Chen'), findsOneWidget);
+    expect(find.text('Typing...'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Nonexistent');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching chats'), findsOneWidget);
+  });
+
+  testWidgets('ChatRoomView renders presence, messages, receipts, swap request, and compose',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+      teachingSkills: [
+        const SkillModel(
+          id: 't1',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Intermediate',
+        ).toMap(),
+      ],
+    );
+    final sophia = UserModel(
+      uid: 'sophia',
+      fullName: 'Sophia Chen',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      teachingSkills: [
+        const SkillModel(
+          id: 's1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Intermediate',
+        ).toMap(),
+      ],
+    );
+
+    const swapProposal = SwapModel(
+      id: 'swap-chat-1',
+      requesterUid: 'sophia',
+      recipientUid: 'apurv',
+      participants: ['sophia', 'apurv'],
+      requesterName: 'Sophia Chen',
+      recipientName: 'Apurv Patel',
+      requesterOffersSkill: 'UI/UX Design',
+      recipientOffersSkill: 'Flutter',
+      matchScore: 95,
+      requesterAccepted: true,
+      recipientAccepted: false,
+      status: SwapStatus.pending,
+    );
+
+    final roomController = ChatRoomController(autoLoad: false);
+    roomController.conversationId = 'apurv_sophia';
+    roomController.currentUser.value = apurv;
+    roomController.partnerUser.value = sophia;
+    roomController.partnerPresence.value = UserPresenceModel(
+      uid: 'sophia',
+      isOnline: true,
+      lastSeen: DateTime.now(),
+    );
+    roomController.partnerSwaps.assignAll([swapProposal]);
+    roomController.messages.assignAll([
+      ChatMessageModel(
+        id: 'm3',
+        conversationId: 'apurv_sophia',
+        senderUid: 'sophia',
+        recipientUid: 'apurv',
+        type: ChatMessageType.swapRequest,
+        swapId: 'swap-chat-1',
+        swapOfferSkill: 'UI/UX Design',
+        swapRequestSkill: 'Flutter',
+        swapMatchScore: 95,
+        text: 'Ready to start this weekend?',
+        createdAt: DateTime.now(),
+      ),
+      ChatMessageModel(
+        id: 'm2',
+        conversationId: 'apurv_sophia',
+        senderUid: 'apurv',
+        recipientUid: 'sophia',
+        type: ChatMessageType.text,
+        text: 'Yes! I need feedback on my Figma portfolio.',
+        isRead: true,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      ),
+      ChatMessageModel(
+        id: 'm1',
+        conversationId: 'apurv_sophia',
+        senderUid: 'sophia',
+        recipientUid: 'apurv',
+        type: ChatMessageType.text,
+        text: 'Hi Apurv! Want to learn UI/UX basics?',
+        isRead: true,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      ),
+    ]);
+    Get.put<ChatRoomController>(roomController);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const ChatRoomView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sophia Chen'), findsOneWidget);
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Yes! I need feedback on my Figma portfolio.'), findsOneWidget);
+    expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
+    expect(find.text('Accept Swap'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Sent a quick reply!',
+    );
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sent a quick reply!'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Block User'), findsOneWidget);
+    expect(find.text('Report User'), findsOneWidget);
+  });
+
+  test('SwapStatus supports all 8 Module 7 statuses, meanings, and lifecycle helpers', () {
+    expect(SwapStatus.labelFor(SwapStatus.pending), 'Pending');
+    expect(SwapStatus.meaningFor(SwapStatus.pending), 'Waiting for response');
+    expect(SwapStatus.labelFor(SwapStatus.accepted), 'Accepted');
+    expect(SwapStatus.meaningFor(SwapStatus.accepted), 'Both users agreed');
+    expect(SwapStatus.labelFor(SwapStatus.scheduled), 'Scheduled');
+    expect(
+      SwapStatus.meaningFor(SwapStatus.scheduled),
+      'Session date confirmed',
+    );
+    expect(SwapStatus.labelFor(SwapStatus.inProgress), 'In Progress');
+    expect(
+      SwapStatus.meaningFor(SwapStatus.inProgress),
+      'Learning session started',
+    );
+    expect(SwapStatus.labelFor(SwapStatus.completed), 'Completed');
+    expect(
+      SwapStatus.meaningFor(SwapStatus.completed),
+      'Both sides completed',
+    );
+    expect(SwapStatus.labelFor(SwapStatus.rejected), 'Rejected');
+    expect(SwapStatus.meaningFor(SwapStatus.rejected), 'Request declined');
+    expect(SwapStatus.labelFor(SwapStatus.cancelled), 'Cancelled');
+    expect(SwapStatus.meaningFor(SwapStatus.cancelled), 'Swap cancelled');
+    expect(SwapStatus.labelFor(SwapStatus.disputed), 'Disputed');
+    expect(SwapStatus.meaningFor(SwapStatus.disputed), 'User raised an issue');
+
+    // Legacy status normalization
+    expect(SwapStatus.normalize(SwapStatus.active), SwapStatus.accepted);
+    expect(SwapStatus.normalize(SwapStatus.declined), SwapStatus.rejected);
+
+    const activeSwap = SwapModel(
+      id: 's1',
+      requesterUid: 'u1',
+      recipientUid: 'u2',
+      participants: ['u1', 'u2'],
+      requesterName: 'Apurv',
+      recipientName: 'Sophia',
+      requesterOffersSkill: 'Flutter Development',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 92,
+      sessionDuration: '2 hours',
+      exchangeType: SwapExchangeTypes.direct,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.inProgress,
+    );
+    expect(activeSwap.isConfirmedActive, isTrue);
+    expect(activeSwap.isHistoryItem, isFalse);
+
+    const completedSwap = SwapModel(
+      id: 's2',
+      requesterUid: 'u1',
+      recipientUid: 'u2',
+      participants: ['u1', 'u2'],
+      requesterName: 'Apurv',
+      recipientName: 'Sophia',
+      requesterOffersSkill: 'Flutter Development',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 92,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      requesterCompleted: true,
+      recipientCompleted: true,
+      status: SwapStatus.completed,
+    );
+    expect(completedSwap.isCompleted, isTrue);
+    expect(completedSwap.isHistoryItem, isTrue);
+  });
+
+  test('AppPages registers swaps management route', () {
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.swaps),
+      isTrue,
+    );
+  });
+
+  testWidgets(
+      'SwapsView renders tabs, statuses, history filters, and details sheet',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+    );
+
+    final activeSwap = SwapModel(
+      id: 'swap-active-1',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: const ['apurv', 'sophia'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Sophia Chen',
+      requesterOffersSkill: 'Flutter Development',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94,
+      sessionDuration: '2 hours',
+      exchangeType: SwapExchangeTypes.direct,
+      sessionMode: SwapSessionModes.online,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.scheduled,
+      scheduledAt: DateTime(2026, 12, 10, 18, 0),
+      statusHistory: [
+        SwapHistoryEntry(
+          status: SwapStatus.pending,
+          actorUid: 'apurv',
+          note: 'Created swap request',
+          timestamp: DateTime(2026, 12, 6, 10, 0),
+        ),
+        SwapHistoryEntry(
+          status: SwapStatus.scheduled,
+          actorUid: 'sophia',
+          note: 'Scheduled Online session',
+          timestamp: DateTime(2026, 12, 6, 12, 0),
+        ),
+      ],
+    );
+
+    const completedSwap = SwapModel(
+      id: 'swap-hist-1',
+      requesterUid: 'maya',
+      recipientUid: 'apurv',
+      participants: ['maya', 'apurv'],
+      requesterName: 'Maya Lin',
+      recipientName: 'Apurv Patel',
+      requesterOffersSkill: 'Figma Prototyping',
+      recipientOffersSkill: 'Dart State Management',
+      matchScore: 88,
+      sessionDuration: '1 hour',
+      exchangeType: SwapExchangeTypes.mentoring,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      requesterCompleted: true,
+      recipientCompleted: true,
+      status: SwapStatus.completed,
+    );
+
+    const disputedSwap = SwapModel(
+      id: 'swap-hist-2',
+      requesterUid: 'apurv',
+      recipientUid: 'liam',
+      participants: ['apurv', 'liam'],
+      requesterName: 'Apurv Patel',
+      recipientName: 'Liam Novak',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'Python',
+      matchScore: 78,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.disputed,
+      disputedByUid: 'apurv',
+      disputeReason: 'Session partner did not attend',
+    );
+
+    final swapsController = SwapsController(autoLoad: false);
+    swapsController.currentUser.value = apurv;
+    swapsController.allSwaps.assignAll([activeSwap, completedSwap, disputedSwap]);
+    Get.put<SwapsController>(swapsController);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const SwapsView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Swap Management'), findsOneWidget);
+    expect(find.text('Sophia Chen'), findsOneWidget);
+    expect(find.text('Flutter Development'), findsOneWidget);
+    expect(find.text('UI/UX Design'), findsOneWidget);
+    expect(find.text('2 hours'), findsOneWidget);
+    expect(find.text('Direct exchange'), findsOneWidget);
+    expect(find.text('Scheduled'), findsOneWidget);
+
+    // Open Swap Details & Timeline sheet
+    await tester.tap(find.text('Sophia Chen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Swap Details & History'), findsOneWidget);
+    expect(find.text('Swap Timeline'), findsOneWidget);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byIcon(Icons.close_rounded),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+
+    // Switch to History tab & filter by Disputed
+    await tester.tap(find.text('History (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Maya Lin'), findsOneWidget);
+    expect(find.text('Liam Novak'), findsOneWidget);
+
+    final disputedFilter = find.text('Disputed').first;
+    await tester.ensureVisible(disputedFilter);
+    await tester.tap(disputedFilter);
+    await tester.pumpAndSettle();
+    expect(find.text('Liam Novak'), findsOneWidget);
+    expect(find.text('Maya Lin'), findsNothing);
+  });
+
+  testWidgets('SwapRequestDialog renders swap fields, duration, exchange type, and Pending preview',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final me = UserModel(
+      uid: 'u1',
+      fullName: 'Apurv Patel',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+      teachingSkills: [
+        const SkillModel(
+          id: 't1',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Intermediate',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+    final partner = UserModel(
+      uid: 'u2',
+      fullName: 'Sophia Chen',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      teachingSkills: [
+        const SkillModel(
+          id: 't2',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Advanced',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l2',
+          name: 'Flutter Development',
+          category: 'Programming',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+    final match = SmartMatchingEngine.evaluatePair(
+      currentUser: me,
+      partner: partner,
+    );
+
+    SwapRequestDraft? captured;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  captured = await showSwapRequestDialog(
+                    context,
+                    currentUser: me,
+                    match: match,
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('YOU OFFER'), findsOneWidget);
+    expect(find.text('YOU WANT'), findsOneWidget);
+    expect(find.text('Flutter Development'), findsWidgets);
+    expect(find.text('UI/UX Design'), findsWidgets);
+    expect(find.text('2 hours · Direct exchange'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+
+    await tester.tap(find.text('Send Request'));
+    await tester.pumpAndSettle();
+
+    expect(captured, isNotNull);
+    expect(captured!.skillYouOffer, 'Flutter Development');
+    expect(captured!.skillYouWant, 'UI/UX Design');
+    expect(captured!.sessionDuration, '2 hours');
+    expect(captured!.exchangeType, SwapExchangeTypes.direct);
   });
 }

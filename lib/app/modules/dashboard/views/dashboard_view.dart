@@ -11,6 +11,11 @@ import '../../../widgets/confirm_logout_dialog.dart';
 import '../../../widgets/gradient_shell.dart';
 import '../../../widgets/responsive_layout.dart';
 import '../../../widgets/role_selector_cards.dart';
+import '../../chat/controllers/chat_list_controller.dart';
+import '../../chat/views/chat_list_view.dart';
+import '../../explore/views/explore_view.dart';
+import '../../matches/controllers/matches_controller.dart';
+import '../../matches/views/matches_view.dart';
 import '../../skills/widgets/skill_detail_card.dart';
 import '../controllers/dashboard_controller.dart';
 import '../widgets/profile_statistics_section.dart';
@@ -31,135 +36,221 @@ class DashboardView extends GetView<DashboardController> {
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
       ),
-      child: Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
-        body: Column(
-          children: [
-            Container(
-              color: AppColors.royalPlum,
-              child: SafeArea(
-                bottom: false,
-                child: ResponsiveCenter(
-                  maxWidth: isWideTablet ? 920 : 600,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isCompact ? 8 : 16,
-                      6,
-                      isCompact ? 8 : 12,
-                      8,
+      child: Obx(() {
+        final tabIndex = controller.currentTab.value;
+        final incomingCount = Get.isRegistered<MatchesController>()
+            ? Get.find<MatchesController>().incomingRequestCount
+            : 0;
+        final unreadChatCount = Get.isRegistered<ChatListController>()
+            ? Get.find<ChatListController>().totalUnreadCount
+            : 0;
+        return Scaffold(
+          backgroundColor: AppColors.scaffoldBackground,
+          body: IndexedStack(
+            index: tabIndex,
+            children: [
+              const ExploreView(embedded: true),
+              const MatchesView(embedded: true),
+              const ChatListView(embedded: true),
+              _buildProfileTab(
+                context,
+                horizontalPad: horizontalPad,
+                isCompact: isCompact,
+                isWideTablet: isWideTablet,
+              ),
+            ],
+          ),
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.warmBeige)),
+            ),
+            child: NavigationBar(
+              selectedIndex: tabIndex,
+              onDestinationSelected: controller.setTab,
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.explore_outlined),
+                  selectedIcon: Icon(Icons.explore_rounded),
+                  label: 'Explore',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: incomingCount > 0,
+                    label: Text('$incomingCount'),
+                    backgroundColor: AppColors.terracotta,
+                    textColor: AppColors.pureWhite,
+                    child: const Icon(Icons.auto_awesome_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: incomingCount > 0,
+                    label: Text('$incomingCount'),
+                    backgroundColor: AppColors.terracotta,
+                    textColor: AppColors.pureWhite,
+                    child: const Icon(Icons.auto_awesome_rounded),
+                  ),
+                  label: 'Matches',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: unreadChatCount > 0,
+                    label: Text('$unreadChatCount'),
+                    backgroundColor: AppColors.royalPlum,
+                    textColor: AppColors.pureWhite,
+                    child: const Icon(Icons.chat_bubble_outline_rounded),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: unreadChatCount > 0,
+                    label: Text('$unreadChatCount'),
+                    backgroundColor: AppColors.royalPlum,
+                    textColor: AppColors.pureWhite,
+                    child: const Icon(Icons.chat_bubble_rounded),
+                  ),
+                  label: 'Chat',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Profile',
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildProfileTab(
+    BuildContext context, {
+    required double horizontalPad,
+    required bool isCompact,
+    required bool isWideTablet,
+  }) {
+    return Column(
+      children: [
+        Container(
+          color: AppColors.royalPlum,
+          child: SafeArea(
+            bottom: false,
+            child: ResponsiveCenter(
+              maxWidth: isWideTablet ? 920 : 600,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isCompact ? 8 : 16,
+                  6,
+                  isCompact ? 8 : 12,
+                  8,
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 48),
+                    const Expanded(
+                      child: Text(
+                        'Swapistry',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.pureWhite,
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                    child: Row(
+                    IconButton(
+                      tooltip: 'Logout',
+                      icon: const Icon(
+                        Icons.logout_rounded,
+                        color: AppColors.pureWhite,
+                      ),
+                      onPressed: () =>
+                          confirmAndLogout(context, controller.logout),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: SafeArea(
+            top: false,
+            child: Obx(() {
+              if (controller.isLoading.value) {
+                return const Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.royalPlum,
+                  ),
+                );
+              }
+
+              final profile = controller.userProfile.value;
+              if (profile == null) {
+                return Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(width: 48),
-                        const Expanded(
-                          child: Text(
-                            'Swapistry',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.pureWhite,
-                              fontSize: 17.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        const Text(
+                          'Could not load your profile.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.darkPlum,
+                            fontSize: 15,
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Logout',
-                          icon: const Icon(
-                            Icons.logout_rounded,
-                            color: AppColors.pureWhite,
-                          ),
-                          onPressed: () =>
-                              confirmAndLogout(context, controller.logout),
+                        const SizedBox(height: 14),
+                        ElevatedButton(
+                          onPressed: controller.loadProfile,
+                          child: const Text('Retry'),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: SafeArea(
-                top: false,
-                child: Obx(() {
-                  if (controller.isLoading.value) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.royalPlum,
-                      ),
-                    );
-                  }
+                );
+              }
 
-                  final profile = controller.userProfile.value;
-                  if (profile == null) {
-                    return Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: horizontalPad),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'Could not load your profile.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: AppColors.darkPlum,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            ElevatedButton(
-                              onPressed: controller.loadProfile,
-                              child: const Text('Retry'),
-                            ),
-                          ],
+              return RefreshIndicator(
+                onRefresh: controller.loadProfile,
+                color: AppColors.royalPlum,
+                backgroundColor: AppColors.pureWhite,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPad,
+                        18,
+                        horizontalPad,
+                        24,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: (constraints.maxHeight - 42).clamp(
+                            0.0,
+                            double.infinity,
+                          ),
+                        ),
+                        child: ResponsiveCenter(
+                          maxWidth: isWideTablet ? 900 : 600,
+                          child: isWideTablet
+                              ? _buildTabletLayout(
+                                  profile,
+                                  isCompact: isCompact,
+                                )
+                              : _buildPhoneLayout(
+                                  profile,
+                                  isCompact: isCompact,
+                                ),
                         ),
                       ),
                     );
-                  }
-
-                  return RefreshIndicator(
-                    onRefresh: controller.loadProfile,
-                    color: AppColors.royalPlum,
-                    backgroundColor: AppColors.pureWhite,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: EdgeInsets.fromLTRB(
-                            horizontalPad,
-                            18,
-                            horizontalPad,
-                            24,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: (constraints.maxHeight - 42).clamp(
-                                0.0,
-                                double.infinity,
-                              ),
-                            ),
-                            child: ResponsiveCenter(
-                              maxWidth: isWideTablet ? 900 : 600,
-                              child: isWideTablet
-                                  ? _buildTabletLayout(
-                                      profile,
-                                      isCompact: isCompact,
-                                    )
-                                  : _buildPhoneLayout(
-                                      profile,
-                                      isCompact: isCompact,
-                                    ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                }),
-              ),
-            ),
-          ],
+                  },
+                ),
+              );
+            }),
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -203,6 +294,25 @@ class DashboardView extends GetView<DashboardController> {
           ),
         ],
         const SizedBox(height: 24),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: () => Get.toNamed(AppRoutes.swaps),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.royalPlum,
+              foregroundColor: AppColors.pureWhite,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
+            ),
+            icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+            label: const Text(
+              'Swap Management & History',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         SizedBox(
           height: 50,
           child: ElevatedButton.icon(
@@ -253,6 +363,25 @@ class DashboardView extends GetView<DashboardController> {
                 _buildAboutSection(profile.bio),
               ],
               const SizedBox(height: 24),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: () => Get.toNamed(AppRoutes.swaps),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.royalPlum,
+                    foregroundColor: AppColors.pureWhite,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+                  label: const Text(
+                    'Swap Management & History',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               SizedBox(
                 height: 50,
                 child: ElevatedButton.icon(

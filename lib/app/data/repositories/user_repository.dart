@@ -43,6 +43,35 @@ class UserRepository {
     });
   }
 
+  Stream<List<UserModel>> watchDiscoverableUsers({int limit = 100}) {
+    return _users.limit(limit).snapshots().map((snapshot) {
+      return snapshot.docs
+          .map((doc) {
+            final data = doc.data();
+            if ((data['uid'] as String? ?? '').isEmpty) {
+              data['uid'] = doc.id;
+            }
+            return UserModel.fromMap(data);
+          })
+          .where((user) => user.uid.isNotEmpty)
+          .toList();
+    });
+  }
+
+  Future<List<UserModel>> fetchDiscoverableUsers({int limit = 100}) async {
+    final snapshot = await _users.limit(limit).get();
+    return snapshot.docs
+        .map((doc) {
+          final data = doc.data();
+          if ((data['uid'] as String? ?? '').isEmpty) {
+            data['uid'] = doc.id;
+          }
+          return UserModel.fromMap(data);
+        })
+        .where((user) => user.uid.isNotEmpty)
+        .toList();
+  }
+
   Future<void> updateStatistics(
     String uid,
     ProfileStatistics statistics,

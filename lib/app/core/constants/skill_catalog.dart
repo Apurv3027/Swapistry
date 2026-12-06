@@ -66,6 +66,8 @@ abstract final class SkillOptions {
   ];
 
   static const List<String> availabilities = [
+    'Today',
+    'Tomorrow',
     'Weekdays',
     'Weekends',
     'Mornings',

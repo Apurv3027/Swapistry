@@ -1,0 +1,1368 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Swapistry Flutter App)
+// ===============================================================
+//
+// SECURITY NOTE (Prototype Review Required):
+// Currently, `users/{userId}` allows `read` for any signed-in user because
+// Explore & Skill Discovery (`watchDiscoverableUsers` / `fetchDiscoverableUsers`)
+// queries the `users` collection directly. Because `users/{userId}` also stores
+// `email`, `credits`, and `authProvider`, before broad production launch you
+// should split private account fields into a locked-down private document/subcollection
+// (readable only by the owner) and expose only public profile fields in a
+// `users_public/{userId}` collection.
+//
+// Collection: users
+// Document ID: {userId} (must match request.auth.uid)
+// Fields (all 20 required on create; newer fields like `statistics`, `bio`,
+// `profileImagePublicId`, `roles`, `activeRole` are validated whenever present
+// and cannot be removed once present, preserving compatibility with legacy docs):
+//   - uid: string (required, == userId, immutable)
+//   - fullName: string (required, <= 100 chars)
+//   - email: string (required, <= 254 chars, valid email or empty, immutable)
+//   - profileImageUrl: string (required on create, <= 2048 chars, http/https URL or empty)
+//   - profileImagePublicId: string (required on create, <= 256 chars)
+//   - bio: string (required on create, <= 1000 chars)
+//   - location: map (required on create, keys subset of ['city', 'country',
+//       'cityNormalized', 'countryNormalized', 'countryCode', 'latitude', 'longitude'])
+//   - authProvider: string (required, in ['email', 'google'], immutable)
+//   - emailVerified: bool (required)
+//   - roles: list<string> (required on create, 1..2 items, subset of ['teacher', 'learner'])
+//   - activeRole: string (required on create, in ['both', 'teacher', 'learner'])
+//   - teachingSkills: list<map> (required on create, <= 50 items)
+//   - learningSkills: list<map> (required on create, <= 50 items)
+//   - credits: int (required, == 100 on create, immutable on client update)
+//   - statistics: map (required on create, optional on update only if absent from legacy doc,
+//       exact keys ['totalSessionsCompleted', 'totalHoursTaught', 'totalHoursLearned',
+//       'creditsEarned', 'creditsSpent', 'averageRating', 'ratingCount'])
+//   - accountStatus: string (required, == 'active' on create, immutable on client update)
+//   - isOnboardingCompleted: bool (required, == false on create, cannot revert true -> false)
+//   - profileCompletionPercentage: int (required on create, 0..100)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: skill_categories
+// Document ID: {categoryId}
+// Fields:
+//   - name: string (required, 1..60 chars)
+//   - tagline: string (required, <= 200 chars)
+//   - sampleSkills: list (required, <= 50 items)
+//   - order: int (required, 0..1000)
+//   - createdAt: timestamp (required, == request.time)
+//
+// Collection: skills_catalog
+// Document ID: {skillId}
+// Fields:
+//   - name: string (required, 1..80 chars)
+//   - category: string (required, 1..60 chars)
+//   - defaultDescription: string (required, <= 500 chars)
+//   - createdAt: timestamp (required, == request.time)
+//
+// Collection: skill_suggestions
+// Document ID: {suggestionId}
+// Fields:
+//   - name: string (required, 1..80 chars)
+//   - nameNormalized: string (required, 1..80 chars)
+//   - category: string (required, 1..60 chars)
+//   - description: string (required, <= 300 chars)
+//   - suggestedByUid: string (required, == request.auth.uid)
+//   - status: string (required, == 'pending')
+//   - createdAt: timestamp (required, == request.time)
+//
+// Collection: swaps
+// Document ID: {swapId}
+// Fields:
+//   - requesterUid: string (required, == request.auth.uid on create, immutable)
+//   - recipientUid: string (required, != requesterUid, immutable)
+//   - participants: list<string> (required, [requesterUid, recipientUid] on create;
+//       2-element pair [requesterUid, recipientUid] or legacy [recipientUid, requesterUid] on update, immutable)
+//   - requesterName: string (required, <= 100 chars, immutable)
+//   - requesterPhotoUrl: string (required on create, <= 2048 chars, http/https URL or empty, immutable)
+//   - recipientName: string (required, <= 100 chars, immutable)
+//   - recipientPhotoUrl: string (required on create, <= 2048 chars, http/https URL or empty, immutable)
+//   - requesterOffersSkill: string (required, 1..100 chars, immutable)
+//   - recipientOffersSkill: string (required, 1..100 chars, immutable)
+//   - matchScore: number (required on create, 0..100, immutable)
+//   - sessionDuration: string (required on create, 1..40 chars; legacy absent/empty tolerated if unchanged, immutable)
+//   - exchangeType: string (required on create, 1..60 chars; legacy absent/empty tolerated if unchanged, immutable)
+//   - sessionMode: string (required on create, <= 30 chars; 1..30 chars on schedule/reschedule)
+//   - meetingNote: string (required on create, <= 300 chars)
+//   - message: string (required on create, <= 400 chars, immutable)
+//   - requesterAccepted: bool (required, == true on create, immutable)
+//   - recipientAccepted: bool (required, == false on create; true only on recipient accept)
+//   - requesterCompleted: bool (required == false on create; requester may set true once mutually accepted)
+//   - recipientCompleted: bool (required == false on create; recipient may set true once mutually accepted)
+//   - status: string (required, == 'pending' on create; canonical ['pending', 'accepted',
+//       'scheduled', 'in_progress', 'completed', 'rejected', 'cancelled', 'disputed']
+//       plus legacy ['active', 'declined'])
+//   - disputedByUid: string (required == '' on create; == request.auth.uid on dispute)
+//   - disputeReason: string (required == '' on create; 1..500 chars on dispute)
+//   - scheduledAt: timestamp (absent on create; timestamp on schedule/reschedule; null tolerated on legacy docs)
+//   - startedAt: timestamp (absent on create; == request.time on start session; null tolerated on legacy docs)
+//   - completedAt: timestamp (absent on create; == request.time when both sides confirm completion; null tolerated on legacy docs)
+//   - activatedAt: timestamp (absent on create; == request.time on recipient accept; null tolerated on legacy docs)
+//   - statusHistory: list<map> (required on create, 1..20 entries; entry {status, actorUid, note <= 600, timestamp})
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: conversations
+// Document ID: {conversationId} (must equal participants[0] + '_' + participants[1])
+// Fields:
+//   - participants: list<string> (required, 2 distinct UIDs sorted participants[0] < participants[1], immutable)
+//   - participantProfiles: map (required, keys subset of participants; each value map with fullName <= 100, profileImageUrl <= 2048)
+//   - unreadCounts: map (required, keys subset of participants; each value int >= 0)
+//   - typingUpdatedAt: map (required, keys subset of participants; each value timestamp)
+//   - blockedBy: list<string> (required, <= 2 items, subset of participants; == [] on create; users may only add/remove self)
+//   - lastMessageText: string (required, <= 500 chars)
+//   - lastMessageType: string (required, in ['text', 'image', 'swap_request'])
+//   - lastMessageSenderUid: string (required, <= 128 chars, == '' on create or in participants)
+//   - lastMessageAt: timestamp (required, == request.time on create)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Subcollection: conversations/{conversationId}/messages
+// Document ID: {messageId}
+// Fields:
+//   - conversationId: string (required, == conversationId, immutable)
+//   - senderUid: string (required, == request.auth.uid on create, in conversation participants, immutable)
+//   - recipientUid: string (required, != senderUid, in conversation participants, immutable)
+//   - type: string (required, in ['text', 'image', 'swap_request'], immutable)
+//   - text: string (required, <= 2000 chars, immutable)
+//   - imageUrl: string (required, <= 2048 chars, http/https URL or empty, immutable)
+//   - imagePublicId: string (required, <= 256 chars, immutable)
+//   - swapId: string (required, <= 128 chars, immutable)
+//   - swapOfferSkill: string (required, <= 100 chars, immutable)
+//   - swapRequestSkill: string (required, <= 100 chars, immutable)
+//   - swapMatchScore: number (required, 0..100, immutable)
+//   - isRead: bool (required, == false on create; recipient may set true)
+//   - readAt: timestamp (optional, absent on create; == request.time when recipient marks read)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//
+// Collection: user_presence
+// Document ID: {userId} (must match request.auth.uid for writes)
+// Fields:
+//   - uid: string (required, == userId, immutable)
+//   - isOnline: bool (required)
+//   - lastSeen: timestamp (required, == request.time on create/update)
+//
+// Collection: user_blocks
+// Document ID: {userId} (must match request.auth.uid)
+// Fields:
+//   - uid: string (required, == userId, immutable)
+//   - blockedUids: list<string> (required, <= 200 items)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: reports
+// Document ID: {reportId}
+// Fields:
+//   - reporterUid: string (required, == request.auth.uid)
+//   - reportedUid: string (required, 1..128 chars, != reporterUid)
+//   - conversationId: string (required, <= 256 chars)
+//   - reason: string (required, 1..120 chars)
+//   - details: string (required, <= 1000 chars)
+//   - status: string (required, == 'open')
+//   - createdAt: timestamp (required, == request.time)
+//
+// Collection: user_devices
+// Document ID: {userId} (must match request.auth.uid)
+// Fields:
+//   - uid: string (required, == userId, immutable)
+//   - fcmToken: string (required, <= 1024 chars)
+//   - platform: string (required, <= 32 chars)
+//   - notificationsEnabled: bool (required)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: notifications
+// Document ID: {notificationId}
+// Fields:
+//   - recipientUid: string (required, 1..128 chars, != senderUid, immutable)
+//   - senderUid: string (required, 1..128 chars, == request.auth.uid on create, immutable)
+//   - senderName: string (required, <= 100 chars, immutable)
+//   - conversationId: string (required, <= 256 chars, immutable)
+//   - type: string (required, in ['chat_message', 'swap_request', 'swap_update'], immutable)
+//   - title: string (required, <= 120 chars, immutable)
+//   - body: string (required, <= 500 chars, immutable)
+//   - isRead: bool (required, == false on create; recipient may set true)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID matches auth on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Verify UID is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields were not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate list type and max length
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Helper for fields required on new docs and non-deletable once present on legacy docs
+    function isPresentIfExisting(field) {
+      return !(field in resource.data) || (field in request.resource.data);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidLocation(loc) {
+      return loc is map &&
+        loc.keys().hasOnly([
+          'city',
+          'country',
+          'cityNormalized',
+          'countryNormalized',
+          'countryCode',
+          'latitude',
+          'longitude'
+        ]) &&
+        (!('city' in loc) || (loc.city is string && loc.city.size() <= 100)) &&
+        (!('country' in loc) || (loc.country is string && loc.country.size() <= 100)) &&
+        (!('cityNormalized' in loc) || (loc.cityNormalized is string && loc.cityNormalized.size() <= 100)) &&
+        (!('countryNormalized' in loc) || (loc.countryNormalized is string && loc.countryNormalized.size() <= 100)) &&
+        (!('countryCode' in loc) || (loc.countryCode is string && loc.countryCode.size() <= 10)) &&
+        (!('latitude' in loc) || (loc.latitude is number && loc.latitude >= -90 && loc.latitude <= 90)) &&
+        (!('longitude' in loc) || (loc.longitude is number && loc.longitude >= -180 && loc.longitude <= 180));
+    }
+
+    function isValidStatistics(stats) {
+      return stats is map &&
+        stats.keys().hasOnly([
+          'totalSessionsCompleted',
+          'totalHoursTaught',
+          'totalHoursLearned',
+          'creditsEarned',
+          'creditsSpent',
+          'averageRating',
+          'ratingCount'
+        ]) &&
+        stats.keys().hasAll([
+          'totalSessionsCompleted',
+          'totalHoursTaught',
+          'totalHoursLearned',
+          'creditsEarned',
+          'creditsSpent',
+          'averageRating',
+          'ratingCount'
+        ]) &&
+        stats.totalSessionsCompleted is int && stats.totalSessionsCompleted >= 0 &&
+        stats.totalHoursTaught is number && stats.totalHoursTaught >= 0 &&
+        stats.totalHoursLearned is number && stats.totalHoursLearned >= 0 &&
+        stats.creditsEarned is int && stats.creditsEarned >= 0 &&
+        stats.creditsSpent is int && stats.creditsSpent >= 0 &&
+        stats.averageRating is number && stats.averageRating >= 0 && stats.averageRating <= 5 &&
+        stats.ratingCount is int && stats.ratingCount >= 0;
+    }
+
+    // Core field-level type/bounds validator shared by BOTH create and update
+    function isValidUserFields(data) {
+      return data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+        data.fullName is string && data.fullName.size() <= 100 &&
+        data.email is string && data.email.size() <= 254 &&
+          (data.email == '' || isValidEmail(data.email)) &&
+        (!('profileImageUrl' in data) ||
+          (data.profileImageUrl is string && data.profileImageUrl.size() <= 2048 &&
+            (data.profileImageUrl == '' || isValidUrl(data.profileImageUrl)))) &&
+        (!('profileImagePublicId' in data) ||
+          (data.profileImagePublicId is string && data.profileImagePublicId.size() <= 256)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+        (!('location' in data) || isValidLocation(data.location)) &&
+        data.authProvider is string && data.authProvider in ['email', 'google'] &&
+        data.emailVerified is bool &&
+        (!('roles' in data) ||
+          (data.roles is list && data.roles.size() >= 1 && data.roles.size() <= 2 &&
+            data.roles.hasOnly(['teacher', 'learner']))) &&
+        (!('activeRole' in data) ||
+          (data.activeRole is string && data.activeRole in ['both', 'teacher', 'learner'])) &&
+        (!('teachingSkills' in data) || isValidList(data.teachingSkills, 50)) &&
+        (!('learningSkills' in data) || isValidList(data.learningSkills, 50)) &&
+        data.credits is int && data.credits >= 0 &&
+        (!('statistics' in data) || isValidStatistics(data.statistics)) &&
+        data.accountStatus is string &&
+          data.accountStatus in ['active', 'suspended', 'deactivated'] &&
+        data.isOnboardingCompleted is bool &&
+        (!('profileCompletionPercentage' in data) ||
+          (data.profileCompletionPercentage is int &&
+            data.profileCompletionPercentage >= 0 &&
+            data.profileCompletionPercentage <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Strict validator for new user creation (requires all 20 fields, no legacy keys)
+    function isValidNewUser(data) {
+      let allowedFields = [
+        'uid',
+        'fullName',
+        'email',
+        'profileImageUrl',
+        'profileImagePublicId',
+        'bio',
+        'location',
+        'authProvider',
+        'emailVerified',
+        'roles',
+        'activeRole',
+        'teachingSkills',
+        'learningSkills',
+        'credits',
+        'statistics',
+        'accountStatus',
+        'isOnboardingCompleted',
+        'profileCompletionPercentage',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        isValidUserFields(data);
+    }
+
+    // Update validator: enforces strict types/bounds on all fields, prevents deleting
+    // any field that already exists, and tolerates legacy docs missing newer fields
+    // (such as `statistics`, `bio`, `profileImagePublicId`, `roles`, `activeRole`,
+    // or carrying legacy top-level stat fields which remain immutable).
+    function isValidUserUpdate(data) {
+      let allowedUpdateFields = [
+        'uid',
+        'fullName',
+        'email',
+        'profileImageUrl',
+        'profileImagePublicId',
+        'bio',
+        'location',
+        'authProvider',
+        'emailVerified',
+        'roles',
+        'activeRole',
+        'teachingSkills',
+        'learningSkills',
+        'credits',
+        'statistics',
+        'accountStatus',
+        'isOnboardingCompleted',
+        'profileCompletionPercentage',
+        'createdAt',
+        'updatedAt',
+        // Legacy top-level stats fields tolerated only if unchanged from resource.data
+        'totalSessionsCompleted',
+        'totalHoursTaught',
+        'totalHoursLearned',
+        'creditsEarned',
+        'creditsSpent',
+        'averageRating',
+        'ratingCount'
+      ];
+
+      let requiredCoreFields = [
+        'uid',
+        'fullName',
+        'email',
+        'authProvider',
+        'emailVerified',
+        'credits',
+        'accountStatus',
+        'isOnboardingCompleted',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedUpdateFields) &&
+        hasRequiredFields(requiredCoreFields) &&
+        isPresentIfExisting('profileImageUrl') &&
+        isPresentIfExisting('profileImagePublicId') &&
+        isPresentIfExisting('bio') &&
+        isPresentIfExisting('location') &&
+        isPresentIfExisting('roles') &&
+        isPresentIfExisting('activeRole') &&
+        isPresentIfExisting('teachingSkills') &&
+        isPresentIfExisting('learningSkills') &&
+        isPresentIfExisting('statistics') &&
+        isPresentIfExisting('profileCompletionPercentage') &&
+        isValidUserFields(data);
+    }
+
+    function isValidSkillCategory(data) {
+      let allowedFields = [
+        'name',
+        'tagline',
+        'sampleSkills',
+        'order',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 60 &&
+        data.tagline is string && data.tagline.size() <= 200 &&
+        isValidList(data.sampleSkills, 50) &&
+        data.order is int && data.order >= 0 && data.order <= 1000 &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidCatalogSkill(data) {
+      let allowedFields = [
+        'name',
+        'category',
+        'defaultDescription',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 60 &&
+        data.defaultDescription is string && data.defaultDescription.size() <= 500 &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidSkillSuggestion(data) {
+      let allowedFields = [
+        'name',
+        'nameNormalized',
+        'category',
+        'description',
+        'suggestedByUid',
+        'status',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+        data.nameNormalized is string && data.nameNormalized.size() > 0 &&
+          data.nameNormalized.size() <= 80 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 60 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.suggestedByUid is string && data.suggestedByUid == request.auth.uid &&
+        data.status == 'pending' &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidSwapStatus(status) {
+      return status is string &&
+        status in [
+          'pending',
+          'accepted',
+          'scheduled',
+          'in_progress',
+          'completed',
+          'rejected',
+          'cancelled',
+          'disputed',
+          'active',
+          'declined'
+        ];
+    }
+
+    function isValidSwapHistoryEntry(entry) {
+      return entry is map &&
+        entry.keys().hasOnly(['status', 'actorUid', 'note', 'timestamp']) &&
+        entry.keys().hasAll(['status', 'actorUid', 'note', 'timestamp']) &&
+        isValidSwapStatus(entry.status) &&
+        entry.actorUid is string &&
+        entry.actorUid.size() > 0 &&
+        entry.actorUid.size() <= 128 &&
+        entry.note is string &&
+        entry.note.size() <= 600 &&
+        entry.timestamp is timestamp;
+    }
+
+    function isValidSwapCoreFields(data) {
+      return data.requesterUid is string &&
+        data.requesterUid.size() > 0 &&
+        data.requesterUid.size() <= 128 &&
+        data.recipientUid is string &&
+        data.recipientUid.size() > 0 &&
+        data.recipientUid.size() <= 128 &&
+        data.requesterUid != data.recipientUid &&
+        data.participants is list &&
+        data.participants.size() == 2 &&
+        data.requesterUid in data.participants &&
+        data.recipientUid in data.participants &&
+        data.requesterName is string &&
+        data.requesterName.size() <= 100 &&
+        (!('requesterPhotoUrl' in data) ||
+          (data.requesterPhotoUrl is string &&
+            data.requesterPhotoUrl.size() <= 2048 &&
+            (data.requesterPhotoUrl == '' || isValidUrl(data.requesterPhotoUrl)))) &&
+        data.recipientName is string &&
+        data.recipientName.size() <= 100 &&
+        (!('recipientPhotoUrl' in data) ||
+          (data.recipientPhotoUrl is string &&
+            data.recipientPhotoUrl.size() <= 2048 &&
+            (data.recipientPhotoUrl == '' || isValidUrl(data.recipientPhotoUrl)))) &&
+        data.requesterOffersSkill is string &&
+        data.requesterOffersSkill.size() > 0 &&
+        data.requesterOffersSkill.size() <= 100 &&
+        data.recipientOffersSkill is string &&
+        data.recipientOffersSkill.size() > 0 &&
+        data.recipientOffersSkill.size() <= 100 &&
+        (!('matchScore' in data) ||
+          (data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100)) &&
+        (!('sessionMode' in data) ||
+          (data.sessionMode is string && data.sessionMode.size() <= 30)) &&
+        (!('meetingNote' in data) ||
+          (data.meetingNote is string && data.meetingNote.size() <= 300)) &&
+        (!('message' in data) ||
+          (data.message is string && data.message.size() <= 400)) &&
+        data.requesterAccepted is bool &&
+        data.recipientAccepted is bool &&
+        (!('requesterCompleted' in data) || data.requesterCompleted is bool) &&
+        (!('recipientCompleted' in data) || data.recipientCompleted is bool) &&
+        isValidSwapStatus(data.status) &&
+        (!('disputedByUid' in data) ||
+          (data.disputedByUid is string && data.disputedByUid.size() <= 128)) &&
+        (!('disputeReason' in data) ||
+          (data.disputeReason is string && data.disputeReason.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSwapCreate(data) {
+      let createFields = [
+        'requesterUid',
+        'recipientUid',
+        'participants',
+        'requesterName',
+        'requesterPhotoUrl',
+        'recipientName',
+        'recipientPhotoUrl',
+        'requesterOffersSkill',
+        'recipientOffersSkill',
+        'matchScore',
+        'sessionDuration',
+        'exchangeType',
+        'sessionMode',
+        'meetingNote',
+        'message',
+        'requesterAccepted',
+        'recipientAccepted',
+        'requesterCompleted',
+        'recipientCompleted',
+        'status',
+        'disputedByUid',
+        'disputeReason',
+        'statusHistory',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(createFields) &&
+        hasRequiredFields(createFields) &&
+        isValidSwapCoreFields(data) &&
+        data.requesterUid == request.auth.uid &&
+        data.participants[0] == data.requesterUid &&
+        data.participants[1] == data.recipientUid &&
+        data.sessionDuration is string &&
+        data.sessionDuration.size() > 0 &&
+        data.sessionDuration.size() <= 40 &&
+        data.exchangeType is string &&
+        data.exchangeType.size() > 0 &&
+        data.exchangeType.size() <= 60 &&
+        data.requesterAccepted == true &&
+        data.recipientAccepted == false &&
+        data.requesterCompleted == false &&
+        data.recipientCompleted == false &&
+        data.disputedByUid == '' &&
+        data.disputeReason == '' &&
+        data.status == 'pending' &&
+        !('activatedAt' in data) &&
+        !('scheduledAt' in data) &&
+        !('startedAt' in data) &&
+        !('completedAt' in data) &&
+        data.statusHistory is list &&
+        data.statusHistory.size() >= 1 &&
+        data.statusHistory.size() <= 20 &&
+        isValidSwapHistoryEntry(data.statusHistory[data.statusHistory.size() - 1]) &&
+        data.statusHistory[data.statusHistory.size() - 1].status == 'pending' &&
+        data.statusHistory[data.statusHistory.size() - 1].actorUid == request.auth.uid &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSwapUpdate(data) {
+      let baseRequiredFields = [
+        'requesterUid',
+        'recipientUid',
+        'participants',
+        'requesterName',
+        'recipientName',
+        'requesterOffersSkill',
+        'recipientOffersSkill',
+        'requesterAccepted',
+        'recipientAccepted',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      let allAllowedFields = [
+        'requesterUid',
+        'recipientUid',
+        'participants',
+        'requesterName',
+        'requesterPhotoUrl',
+        'recipientName',
+        'recipientPhotoUrl',
+        'requesterOffersSkill',
+        'recipientOffersSkill',
+        'matchScore',
+        'sessionDuration',
+        'exchangeType',
+        'sessionMode',
+        'meetingNote',
+        'message',
+        'requesterAccepted',
+        'recipientAccepted',
+        'requesterCompleted',
+        'recipientCompleted',
+        'status',
+        'disputedByUid',
+        'disputeReason',
+        'scheduledAt',
+        'startedAt',
+        'completedAt',
+        'activatedAt',
+        'statusHistory',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return request.resource.data.diff(resource.data).addedKeys().hasOnly(allAllowedFields) &&
+        request.resource.data.diff(resource.data).removedKeys().size() == 0 &&
+        hasRequiredFields(baseRequiredFields) &&
+        isValidSwapCoreFields(data) &&
+        (!('sessionDuration' in data) ||
+          (data.sessionDuration is string &&
+            data.sessionDuration.size() <= 40 &&
+            (data.sessionDuration.size() > 0 ||
+              ('sessionDuration' in resource.data && resource.data.sessionDuration == '')))) &&
+        (!('exchangeType' in data) ||
+          (data.exchangeType is string &&
+            data.exchangeType.size() <= 60 &&
+            (data.exchangeType.size() > 0 ||
+              ('exchangeType' in resource.data && resource.data.exchangeType == '')))) &&
+        (!('activatedAt' in data) || data.activatedAt == null || data.activatedAt is timestamp) &&
+        (!('scheduledAt' in data) || data.scheduledAt == null || data.scheduledAt is timestamp) &&
+        (!('startedAt' in data) || data.startedAt == null || data.startedAt is timestamp) &&
+        (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp) &&
+        (!('statusHistory' in data) ||
+          (data.statusHistory is list && data.statusHistory.size() <= 20));
+    }
+
+    function isSwapBothAccepted() {
+      return resource.data.requesterAccepted == true &&
+        resource.data.recipientAccepted == true;
+    }
+
+    function isSwapRequesterCompleted(docData) {
+      return ('requesterCompleted' in docData) && docData.requesterCompleted == true;
+    }
+
+    function isSwapRecipientCompleted(docData) {
+      return ('recipientCompleted' in docData) && docData.recipientCompleted == true;
+    }
+
+    function isValidModifiedSwapStatusHistory() {
+      let history = request.resource.data.statusHistory;
+      return history is list &&
+        history.size() >= 1 &&
+        history.size() <= 20 &&
+        isValidSwapHistoryEntry(history[history.size() - 1]) &&
+        history[history.size() - 1].actorUid == request.auth.uid;
+    }
+
+    // Check if authenticated user is a participant of the parent conversation
+    function isConversationParticipant(conversationId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+        request.auth.uid in
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+    }
+
+    function isValidParticipantProfile(profile) {
+      return profile is map &&
+        profile.keys().hasOnly(['fullName', 'profileImageUrl']) &&
+        (!('fullName' in profile) ||
+          (profile.fullName is string && profile.fullName.size() <= 100)) &&
+        (!('profileImageUrl' in profile) ||
+          (profile.profileImageUrl is string &&
+            profile.profileImageUrl.size() <= 2048 &&
+            (profile.profileImageUrl == '' || isValidUrl(profile.profileImageUrl))));
+    }
+
+    function isValidConversation(data) {
+      let allowedFields = [
+        'participants',
+        'participantProfiles',
+        'unreadCounts',
+        'typingUpdatedAt',
+        'blockedBy',
+        'lastMessageText',
+        'lastMessageType',
+        'lastMessageSenderUid',
+        'lastMessageAt',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.participants is list &&
+        data.participants.size() == 2 &&
+        data.participants[0] is string &&
+        data.participants[1] is string &&
+        data.participants[0].size() > 0 && data.participants[0].size() <= 128 &&
+        data.participants[1].size() > 0 && data.participants[1].size() <= 128 &&
+        data.participants[0] != data.participants[1] &&
+        data.participantProfiles is map &&
+        data.participantProfiles.keys().hasOnly(data.participants) &&
+        (!(data.participants[0] in data.participantProfiles) ||
+          isValidParticipantProfile(data.participantProfiles[data.participants[0]])) &&
+        (!(data.participants[1] in data.participantProfiles) ||
+          isValidParticipantProfile(data.participantProfiles[data.participants[1]])) &&
+        data.unreadCounts is map &&
+        data.unreadCounts.keys().hasOnly(data.participants) &&
+        (!(data.participants[0] in data.unreadCounts) ||
+          (data.unreadCounts[data.participants[0]] is int &&
+            data.unreadCounts[data.participants[0]] >= 0)) &&
+        (!(data.participants[1] in data.unreadCounts) ||
+          (data.unreadCounts[data.participants[1]] is int &&
+            data.unreadCounts[data.participants[1]] >= 0)) &&
+        data.typingUpdatedAt is map &&
+        data.typingUpdatedAt.keys().hasOnly(data.participants) &&
+        (!(data.participants[0] in data.typingUpdatedAt) ||
+          data.typingUpdatedAt[data.participants[0]] is timestamp) &&
+        (!(data.participants[1] in data.typingUpdatedAt) ||
+          data.typingUpdatedAt[data.participants[1]] is timestamp) &&
+        data.blockedBy is list &&
+        data.blockedBy.size() <= 2 &&
+        data.blockedBy.hasOnly(data.participants) &&
+        data.lastMessageText is string &&
+        data.lastMessageText.size() <= 500 &&
+        data.lastMessageType is string &&
+        data.lastMessageType in ['text', 'image', 'swap_request'] &&
+        data.lastMessageSenderUid is string &&
+        data.lastMessageSenderUid.size() <= 128 &&
+        (data.lastMessageSenderUid == '' ||
+          data.lastMessageSenderUid in data.participants) &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Ensure a user can only add or remove their own UID from blockedBy
+    function isValidBlockedByTransition() {
+      let oldBlocked = resource.data.blockedBy;
+      let newBlocked = request.resource.data.blockedBy;
+      return newBlocked == oldBlocked ||
+        (!(request.auth.uid in oldBlocked) &&
+          request.auth.uid in newBlocked &&
+          newBlocked.hasAll(oldBlocked) &&
+          newBlocked.size() == oldBlocked.size() + 1) ||
+        (request.auth.uid in oldBlocked &&
+          !(request.auth.uid in newBlocked) &&
+          oldBlocked.hasAll(newBlocked) &&
+          newBlocked.size() == oldBlocked.size() - 1);
+    }
+
+    function isValidChatMessage(data, conversationId) {
+      let baseFields = [
+        'conversationId',
+        'senderUid',
+        'recipientUid',
+        'type',
+        'text',
+        'imageUrl',
+        'imagePublicId',
+        'swapId',
+        'swapOfferSkill',
+        'swapRequestSkill',
+        'swapMatchScore',
+        'isRead',
+        'createdAt'
+      ];
+
+      let allAllowedFields = [
+        'conversationId',
+        'senderUid',
+        'recipientUid',
+        'type',
+        'text',
+        'imageUrl',
+        'imagePublicId',
+        'swapId',
+        'swapOfferSkill',
+        'swapRequestSkill',
+        'swapMatchScore',
+        'isRead',
+        'readAt',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allAllowedFields) &&
+        hasRequiredFields(baseFields) &&
+        data.conversationId is string &&
+        data.conversationId == conversationId &&
+        data.senderUid is string &&
+        data.senderUid.size() > 0 &&
+        data.senderUid.size() <= 128 &&
+        data.recipientUid is string &&
+        data.recipientUid.size() > 0 &&
+        data.recipientUid.size() <= 128 &&
+        data.recipientUid != data.senderUid &&
+        data.type is string &&
+        data.type in ['text', 'image', 'swap_request'] &&
+        data.text is string &&
+        data.text.size() <= 2000 &&
+        data.imageUrl is string &&
+        data.imageUrl.size() <= 2048 &&
+        (data.imageUrl == '' || isValidUrl(data.imageUrl)) &&
+        data.imagePublicId is string &&
+        data.imagePublicId.size() <= 256 &&
+        data.swapId is string &&
+        data.swapId.size() <= 128 &&
+        data.swapOfferSkill is string &&
+        data.swapOfferSkill.size() <= 100 &&
+        data.swapRequestSkill is string &&
+        data.swapRequestSkill.size() <= 100 &&
+        data.swapMatchScore is number &&
+        data.swapMatchScore >= 0 &&
+        data.swapMatchScore <= 100 &&
+        data.isRead is bool &&
+        (!('readAt' in data) || data.readAt is timestamp) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserPresence(data, userId) {
+      let allowedFields = ['uid', 'isOnline', 'lastSeen'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.isOnline is bool &&
+        data.lastSeen is timestamp;
+    }
+
+    function isValidUserBlocks(data, userId) {
+      let allowedFields = ['uid', 'blockedUids', 'updatedAt'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == userId &&
+        isValidList(data.blockedUids, 200) &&
+        !(userId in data.blockedUids) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      let allowedFields = [
+        'reporterUid',
+        'reportedUid',
+        'conversationId',
+        'reason',
+        'details',
+        'status',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.reporterUid is string &&
+        data.reporterUid.size() > 0 &&
+        data.reporterUid.size() <= 128 &&
+        data.reportedUid is string &&
+        data.reportedUid.size() > 0 &&
+        data.reportedUid.size() <= 128 &&
+        data.reportedUid != data.reporterUid &&
+        data.conversationId is string &&
+        data.conversationId.size() <= 256 &&
+        data.reason is string &&
+        data.reason.size() > 0 &&
+        data.reason.size() <= 120 &&
+        data.details is string &&
+        data.details.size() <= 1000 &&
+        data.status is string &&
+        data.status == 'open' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserDevice(data, userId) {
+      let allowedFields = [
+        'uid',
+        'fcmToken',
+        'platform',
+        'notificationsEnabled',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.fcmToken is string &&
+        data.fcmToken.size() <= 1024 &&
+        data.platform is string &&
+        data.platform.size() <= 32 &&
+        data.notificationsEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      let allowedFields = [
+        'recipientUid',
+        'senderUid',
+        'senderName',
+        'conversationId',
+        'type',
+        'title',
+        'body',
+        'isRead',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.recipientUid is string &&
+        data.recipientUid.size() > 0 &&
+        data.recipientUid.size() <= 128 &&
+        data.senderUid is string &&
+        data.senderUid.size() > 0 &&
+        data.senderUid.size() <= 128 &&
+        data.recipientUid != data.senderUid &&
+        data.senderName is string &&
+        data.senderName.size() <= 100 &&
+        data.conversationId is string &&
+        data.conversationId.size() <= 256 &&
+        data.type is string &&
+        data.type in ['chat_message', 'swap_request', 'swap_update'] &&
+        data.title is string &&
+        data.title.size() <= 120 &&
+        data.body is string &&
+        data.body.size() <= 500 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profiles (readable by signed-in peers for Explore discovery;
+    // writable only by the owning user with strict schema and field locks).
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidNewUser(request.resource.data) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.credits == 100 &&
+        request.resource.data.accountStatus == 'active' &&
+        request.resource.data.isOnboardingCompleted == false &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserUpdate(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'uid',
+          'authProvider',
+          'email',
+          'createdAt',
+          'credits',
+          'accountStatus',
+          'totalSessionsCompleted',
+          'totalHoursTaught',
+          'totalHoursLearned',
+          'creditsEarned',
+          'creditsSpent',
+          'averageRating',
+          'ratingCount'
+        ]) &&
+        (!resource.data.isOnboardingCompleted ||
+          request.resource.data.isOnboardingCompleted == true) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Skill categories (seed-once on initial setup if doc does not exist; immutable thereafter).
+    match /skill_categories/{categoryId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        !exists(/databases/$(database)/documents/skill_categories/$(categoryId)) &&
+        isValidSkillCategory(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // Skills catalog (seed-once on initial setup if doc does not exist; immutable thereafter).
+    match /skills_catalog/{skillId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        !exists(/databases/$(database)/documents/skills_catalog/$(skillId)) &&
+        isValidCatalogSkill(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // Community skill suggestions (append-only by authenticated users for themselves).
+    match /skill_suggestions/{suggestionId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        isValidSkillSuggestion(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // Skill swaps (participant-only reads, requester-initiated pending creation,
+    // and strict lifecycle state transitions for accept, reject/decline, cancel,
+    // schedule/reschedule, start session, dual-confirmation complete, and dispute).
+    match /swaps/{swapId} {
+      allow read: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants;
+
+      allow create: if isAuthenticated() &&
+        isValidSwapCreate(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants &&
+        isValidSwapUpdate(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'requesterUid',
+          'recipientUid',
+          'participants',
+          'requesterName',
+          'requesterPhotoUrl',
+          'recipientName',
+          'recipientPhotoUrl',
+          'requesterOffersSkill',
+          'recipientOffersSkill',
+          'matchScore',
+          'sessionDuration',
+          'exchangeType',
+          'message',
+          'requesterAccepted',
+          'createdAt'
+        ]) &&
+        request.resource.data.updatedAt == request.time &&
+        (!('statusHistory' in request.resource.data.diff(resource.data).affectedKeys()) ||
+          isValidModifiedSwapStatusHistory()) &&
+        (
+          // 1. Accept: recipient accepts pending swap -> becomes accepted
+          (resource.data.status == 'pending' &&
+            request.auth.uid == resource.data.recipientUid &&
+            resource.data.requesterAccepted == true &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['recipientAccepted', 'status', 'activatedAt', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.recipientAccepted == true &&
+            request.resource.data.status == 'accepted' &&
+            request.resource.data.activatedAt == request.time) ||
+          // 2. Reject / Decline: recipient rejects or declines pending swap
+          (resource.data.status == 'pending' &&
+            request.auth.uid == resource.data.recipientUid &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status in ['rejected', 'declined'] &&
+            request.resource.data.recipientAccepted == false) ||
+          // 3. Cancel: requester cancels pending swap OR participant cancels mutually accepted ongoing swap
+          (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'cancelled' &&
+            ((resource.data.status == 'pending' &&
+                request.auth.uid == resource.data.requesterUid) ||
+              (resource.data.status in ['accepted', 'active', 'scheduled', 'in_progress'] &&
+                isSwapBothAccepted()))) ||
+          // 4. Schedule / Reschedule: participant sets schedule for accepted/scheduled swap
+          (resource.data.status in ['accepted', 'active', 'scheduled'] &&
+            isSwapBothAccepted() &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'scheduledAt', 'sessionMode', 'meetingNote', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'scheduled' &&
+            request.resource.data.scheduledAt is timestamp &&
+            request.resource.data.sessionMode is string &&
+            request.resource.data.sessionMode.size() > 0 &&
+            request.resource.data.sessionMode.size() <= 30 &&
+            request.resource.data.meetingNote is string &&
+            request.resource.data.meetingNote.size() <= 300) ||
+          // 5. Start Session: participant starts accepted/scheduled swap -> in_progress
+          (resource.data.status in ['accepted', 'active', 'scheduled'] &&
+            isSwapBothAccepted() &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'startedAt', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'in_progress' &&
+            request.resource.data.startedAt == request.time) ||
+          // 6. Complete (Dual-Confirmation): each side marks own flag; second side marks completed
+          (resource.data.status in ['accepted', 'active', 'scheduled', 'in_progress'] &&
+            isSwapBothAccepted() &&
+            (
+              // 6a. Requester marks completed
+              (request.auth.uid == resource.data.requesterUid &&
+                !isSwapRequesterCompleted(resource.data) &&
+                request.resource.data.requesterCompleted == true &&
+                isSwapRecipientCompleted(request.resource.data) == isSwapRecipientCompleted(resource.data) &&
+                (
+                  (!isSwapRecipientCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['requesterCompleted', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == resource.data.status) ||
+                  (isSwapRecipientCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['requesterCompleted', 'status', 'completedAt', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == 'completed' &&
+                    request.resource.data.completedAt == request.time)
+                )) ||
+              // 6b. Recipient marks completed
+              (request.auth.uid == resource.data.recipientUid &&
+                !isSwapRecipientCompleted(resource.data) &&
+                request.resource.data.recipientCompleted == true &&
+                isSwapRequesterCompleted(request.resource.data) == isSwapRequesterCompleted(resource.data) &&
+                (
+                  (!isSwapRequesterCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['recipientCompleted', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == resource.data.status) ||
+                  (isSwapRequesterCompleted(resource.data) &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['recipientCompleted', 'status', 'completedAt', 'updatedAt', 'statusHistory']) &&
+                    request.resource.data.status == 'completed' &&
+                    request.resource.data.completedAt == request.time)
+                ))
+            )) ||
+          // 7. Dispute: participant raises issue on mutually accepted ongoing swap
+          (resource.data.status in ['accepted', 'active', 'scheduled', 'in_progress'] &&
+            isSwapBothAccepted() &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'disputedByUid', 'disputeReason', 'updatedAt', 'statusHistory']) &&
+            request.resource.data.status == 'disputed' &&
+            request.resource.data.disputedByUid == request.auth.uid &&
+            request.resource.data.disputeReason is string &&
+            request.resource.data.disputeReason.size() > 0 &&
+            request.resource.data.disputeReason.size() <= 500)
+        );
+
+      allow delete: if false;
+    }
+
+    // 1-to-1 Chat conversations (participant-only reads/updates, deterministic IDs,
+    // and self-only block/unblock enforcement).
+    match /conversations/{conversationId} {
+      allow list: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants;
+
+      allow get: if isAuthenticated() &&
+        ((resource == null &&
+            conversationId.matches(
+              '^(' + request.auth.uid + '_[^_]+|[^_]+_' + request.auth.uid + ')$'
+            )) ||
+          (resource != null &&
+            request.auth.uid in resource.data.participants));
+
+      allow create: if isAuthenticated() &&
+        isValidConversation(request.resource.data) &&
+        request.auth.uid in request.resource.data.participants &&
+        request.resource.data.participants[0] < request.resource.data.participants[1] &&
+        conversationId ==
+          request.resource.data.participants[0] + '_' + request.resource.data.participants[1] &&
+        request.resource.data.blockedBy.size() == 0 &&
+        request.resource.data.lastMessageSenderUid == '' &&
+        request.resource.data.lastMessageAt == request.time &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants &&
+        isValidConversation(request.resource.data) &&
+        areImmutableFieldsUnchanged(['participants', 'createdAt']) &&
+        isValidBlockedByTransition() &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      // Chat messages subcollection (participant-only reads, unblocked-only creates,
+      // and recipient-only read-receipt updates).
+      match /messages/{messageId} {
+        allow read: if isConversationParticipant(conversationId);
+
+        allow create: if isConversationParticipant(conversationId) &&
+          get(/databases/$(database)/documents/conversations/$(conversationId))
+            .data.blockedBy.size() == 0 &&
+          isValidChatMessage(request.resource.data, conversationId) &&
+          request.resource.data.senderUid == request.auth.uid &&
+          request.resource.data.recipientUid in
+            get(/databases/$(database)/documents/conversations/$(conversationId))
+              .data.participants &&
+          request.resource.data.isRead == false &&
+          !('readAt' in request.resource.data) &&
+          request.resource.data.createdAt == request.time;
+
+        allow update: if isConversationParticipant(conversationId) &&
+          isValidChatMessage(request.resource.data, conversationId) &&
+          resource.data.recipientUid == request.auth.uid &&
+          resource.data.isRead == false &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isRead', 'readAt']) &&
+          request.resource.data.isRead == true &&
+          request.resource.data.readAt == request.time;
+
+        allow delete: if false;
+      }
+    }
+
+    // User online/offline presence (readable by signed-in peers; writable only by owner).
+    match /user_presence/{userId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserPresence(request.resource.data, userId) &&
+        request.resource.data.lastSeen == request.time;
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserPresence(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        request.resource.data.lastSeen == request.time;
+
+      allow delete: if false;
+    }
+
+    // Per-user block list (strictly private to the owning user).
+    match /user_blocks/{userId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserBlocks(request.resource.data, userId) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserBlocks(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(userId);
+    }
+
+    // Abuse/safety reports (append-only by reporter; readable only by reporter).
+    match /reports/{reportId} {
+      allow read: if isAuthenticated() &&
+        resource.data.reporterUid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidReport(request.resource.data) &&
+        request.resource.data.reporterUid == request.auth.uid &&
+        request.resource.data.status == 'open' &&
+        request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // User FCM device registration tokens (strictly private to the owning user).
+    match /user_devices/{userId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserDevice(request.resource.data, userId) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserDevice(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(userId);
+    }
+
+    // In-app notifications (readable by recipient; created by sender; recipient may only mark read).
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() &&
+        resource.data.recipientUid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidNotification(request.resource.data) &&
+        request.resource.data.senderUid == request.auth.uid &&
+        request.resource.data.isRead == false &&
+        request.resource.data.createdAt == request.time;
+
+      allow update: if isAuthenticated() &&
+        isValidNotification(request.resource.data) &&
+        resource.data.recipientUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isRead']) &&
+        request.resource.data.isRead == true;
+
+      allow delete: if false;
+    }
+
+    // Default deny all other paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

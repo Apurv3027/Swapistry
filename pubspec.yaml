@@ -37,6 +37,8 @@ dependencies:
   firebase_core: ^5.2.0
   cloud_firestore: ^7.2.0
   firebase_auth: ^7.1.0
+  firebase_messaging: ^17.1.0
+  flutter_local_notifications: ^19.3.1
   get: ^4.7.3
   google_sign_in: ^7.2.0
   firebase_app_check: ^0.5.2
