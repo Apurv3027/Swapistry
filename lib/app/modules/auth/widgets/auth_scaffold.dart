@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../widgets/responsive_layout.dart';
 import 'auth_container.dart';
 import 'auth_header.dart';
 import 'auth_styles.dart';
@@ -37,8 +38,10 @@ class AuthScaffold extends StatelessWidget {
         backgroundColor: AuthColors.charcoal,
         body: LayoutBuilder(
           builder: (context, constraints) {
-            final headerHeight =
-                (constraints.maxHeight * 0.27).clamp(185.0, 240.0);
+            final isShortViewport = constraints.maxHeight < 520;
+            final headerHeight = isShortViewport
+                ? (constraints.maxHeight * 0.25).clamp(120.0, 175.0)
+                : (constraints.maxHeight * 0.27).clamp(175.0, 240.0);
             const overlap = 42.0;
             final minContainerHeight =
                 (constraints.maxHeight - headerHeight).clamp(0.0, double.infinity);
@@ -59,21 +62,24 @@ class AuthScaffold extends StatelessWidget {
                       padding: EdgeInsets.only(top: headerHeight),
                       child: AuthContainer(
                         minHeight: minContainerHeight,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              cardSubtitle,
-                              textAlign: TextAlign.center,
-                              style: AuthTextStyles.cardSubtitle,
-                            ),
-                            const SizedBox(height: 28),
-                            child,
-                            if (footer != null) ...[
-                              const SizedBox(height: 36),
-                              footer!,
+                        child: ResponsiveCenter(
+                          maxWidth: 480,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                cardSubtitle,
+                                textAlign: TextAlign.center,
+                                style: AuthTextStyles.cardSubtitle,
+                              ),
+                              const SizedBox(height: 28),
+                              child,
+                              if (footer != null) ...[
+                                const SizedBox(height: 36),
+                                footer!,
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),

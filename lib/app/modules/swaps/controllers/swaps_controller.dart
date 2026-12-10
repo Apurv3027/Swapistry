@@ -66,10 +66,11 @@ class SwapsController extends GetxController {
   }
 
   String get myUid {
-    final profileUid = currentUser.value?.uid ?? '';
-    if (profileUid.isNotEmpty) return profileUid;
-    if (!autoLoad) return '';
-    return _authRepository.currentUser?.uid ?? '';
+    if (autoLoad) {
+      final authUid = _authRepository.currentUser?.uid ?? '';
+      if (authUid.isNotEmpty) return authUid;
+    }
+    return currentUser.value?.uid ?? '';
   }
 
   List<SwapModel> get activeSwaps =>

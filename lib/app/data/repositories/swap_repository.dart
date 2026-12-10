@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/swap_model.dart';
@@ -53,6 +54,11 @@ class SwapRepository {
     if (requesterUid == recipientUid) {
       throw Exception('You cannot request a skill swap with yourself.');
     }
+    final cleanRequesterSkill = requesterOffersSkill.trim();
+    final cleanRecipientSkill = recipientOffersSkill.trim();
+    if (cleanRequesterSkill.isEmpty && cleanRecipientSkill.isEmpty) {
+      throw Exception('Select at least one skill for this exchange.');
+    }
 
     // Prevent duplicate open swaps (pending or active lifecycle) between the same pair.
     final existing = await _swaps
@@ -78,8 +84,8 @@ class SwapRepository {
       requesterPhotoUrl: requesterPhotoUrl,
       recipientName: recipientName,
       recipientPhotoUrl: recipientPhotoUrl,
-      requesterOffersSkill: requesterOffersSkill,
-      recipientOffersSkill: recipientOffersSkill,
+      requesterOffersSkill: cleanRequesterSkill,
+      recipientOffersSkill: cleanRecipientSkill,
       matchScore: matchScore.clamp(0.0, 100.0),
       sessionDuration: sessionDuration,
       exchangeType: exchangeType,
@@ -93,13 +99,19 @@ class SwapRepository {
 
     final docRef = await _swaps.add(swap.toCreateMap());
 
+    final notifySummary = (cleanRequesterSkill.isNotEmpty &&
+            cleanRecipientSkill.isNotEmpty)
+        ? '$requesterName offered $cleanRequesterSkill for $cleanRecipientSkill.'
+        : cleanRequesterSkill.isNotEmpty
+            ? '$requesterName offered to teach $cleanRequesterSkill.'
+            : '$requesterName requested to learn $cleanRecipientSkill from you.';
+
     await _sendBestEffortNotification(
       recipientUid: recipientUid,
       senderUid: requesterUid,
       senderName: requesterName,
       title: 'New Swap Request',
-      body:
-          '$requesterName offered $requesterOffersSkill for $recipientOffersSkill.',
+      body: notifySummary,
     );
 
     return docRef.id;
@@ -239,6 +251,9 @@ class SwapRepository {
         if (!swap.participants.contains(actorUid)) {
           throw Exception('Only swap participants can schedule this session.');
         }
+        if (!swap.canUserTeachInSwap(actorUid)) {
+          throw Exception('Only the teacher can schedule this session.');
+        }
         if (!swap.isConfirmedActive || swap.isInProgress) {
           throw Exception(
             'Sessions can only be scheduled after acceptance and before starting.',
@@ -272,6 +287,9 @@ class SwapRepository {
       validate: (swap) {
         if (!swap.participants.contains(actorUid)) {
           throw Exception('Only swap participants can start the session.');
+        }
+        if (!swap.canUserTeachInSwap(actorUid)) {
+          throw Exception('Only the teacher can start this session.');
         }
         if (!swap.isBothAccepted ||
             (!swap.isAccepted && !swap.isScheduled)) {
@@ -458,9 +476,28 @@ class SwapRepository {
             participants.length == 2 &&
             participants[0] == data['requesterUid'] &&
             participants[1] == data['recipientUid'];
+        final authUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+        final reqSkill = data['requesterOffersSkill'] as String? ?? '';
+        final recSkill = data['recipientOffersSkill'] as String? ?? '';
+        final reqPhoto = data['requesterPhotoUrl'] as String? ?? '';
+        final recPhoto = data['recipientPhotoUrl'] as String? ?? '';
+        final historyList = data['statusHistory'];
+        final historyLen = historyList is List ? historyList.length : -1;
+        bool isValidPhoto(String url) =>
+            url.isEmpty ||
+            url.startsWith('https://') ||
+            url.startsWith('http://');
         debugPrint(
           'Swap update failed ($swapId) updates=$updateKeys '
           'participantsOrdered=$orderedParticipants nullKeys=$nullKeys '
+          'authMatchesActor=${authUid == actorUid} '
+          'status=${data['status']} '
+          'reqAcc=${data['requesterAccepted']} recAcc=${data['recipientAccepted']} '
+          'actorIsReq=${actorUid == data['requesterUid']} '
+          'actorIsRec=${actorUid == data['recipientUid']} '
+          'reqSkillLen=${reqSkill.length} recSkillLen=${recSkill.length} '
+          'reqPhotoValid=${isValidPhoto(reqPhoto)} recPhotoValid=${isValidPhoto(recPhoto)} '
+          'historyLen=$historyLen '
           'schema={$schemaSummary} error=$e',
         );
       }

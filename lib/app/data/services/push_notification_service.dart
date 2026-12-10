@@ -7,8 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../routes/app_routes.dart';
+import '../models/session_model.dart';
 import '../repositories/chat_repository.dart';
 
 const AndroidNotificationChannel _swapistryNotificationChannel =
@@ -17,6 +20,16 @@ const AndroidNotificationChannel _swapistryNotificationChannel =
   'Messages & Swap Requests',
   description: 'Real-time Swapistry chat messages and skill swap updates.',
   importance: Importance.max,
+  playSound: true,
+  enableVibration: true,
+);
+
+const AndroidNotificationChannel _sessionReminderChannel =
+    AndroidNotificationChannel(
+  'swapistry_session_reminders_channel',
+  'Session Reminders',
+  description: 'Upcoming scheduled skill exchange session reminders.',
+  importance: Importance.high,
   playSound: true,
   enableVibration: true,
 );
@@ -102,6 +115,7 @@ class PushNotificationService extends GetxService with WidgetsBindingObserver {
   String? _openConversationId;
   bool _fcmInitialized = false;
   bool _localPluginInitialized = false;
+  bool _timezonesInitialized = false;
   Future<void>? _bindingFuture;
   Map<String, String>? _pendingNavigationArgs;
   final Set<String> _shownNotificationIds = <String>{};
@@ -219,6 +233,8 @@ class PushNotificationService extends GetxService with WidgetsBindingObserver {
               AndroidFlutterLocalNotificationsPlugin>();
       await androidPlugin
           ?.createNotificationChannel(_swapistryNotificationChannel);
+      await androidPlugin
+          ?.createNotificationChannel(_sessionReminderChannel);
       await androidPlugin?.requestNotificationsPermission();
 
       final launchDetails =
@@ -276,6 +292,91 @@ class PushNotificationService extends GetxService with WidgetsBindingObserver {
       );
     } catch (e) {
       debugPrint('Failed to show device notification: $e');
+    }
+  }
+
+  Future<void> scheduleSessionReminder(SessionModel session) async {
+    await cancelSessionReminder(session.id);
+
+    if (!session.isScheduled || session.reminderMinutesBefore <= 0) {
+      return;
+    }
+
+    final triggerTime = session.startTime.subtract(
+      Duration(minutes: session.reminderMinutesBefore),
+    );
+    if (!triggerTime.isAfter(DateTime.now())) {
+      return;
+    }
+
+    await _ensureLocalNotificationsInitialized();
+    _ensureTimezonesInitialized();
+
+    try {
+      final tzTrigger = tz.TZDateTime.from(triggerTime, tz.local);
+      final locationText = session.isOnline
+          ? (session.meetingLink.isNotEmpty
+              ? 'Google Meet ready'
+              : 'Online session')
+          : (session.locationNote.isNotEmpty
+              ? session.locationNote
+              : 'In-person session');
+
+      final payload = jsonEncode({
+        'route': 'sessions',
+        'sessionId': session.id,
+      });
+
+      await _localNotifications.zonedSchedule(
+        _sessionReminderNotificationId(session.id),
+        'Upcoming Session: ${session.skillName}',
+        'Starts ${session.formattedTimeRange} · $locationText',
+        tzTrigger,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            _sessionReminderChannel.id,
+            _sessionReminderChannel.name,
+            channelDescription: _sessionReminderChannel.description,
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@mipmap/ic_launcher',
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBanner: true,
+            presentSound: true,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: payload,
+      );
+    } catch (e) {
+      debugPrint('Session reminder scheduling skipped: $e');
+    }
+  }
+
+  Future<void> cancelSessionReminder(String sessionId) async {
+    if (sessionId.trim().isEmpty) return;
+    try {
+      await _localNotifications.cancel(
+        _sessionReminderNotificationId(sessionId),
+      );
+    } catch (e) {
+      debugPrint('Session reminder cancellation skipped: $e');
+    }
+  }
+
+  int _sessionReminderNotificationId(String sessionId) {
+    return ('session_reminder_$sessionId').hashCode & 0x7fffffff;
+  }
+
+  void _ensureTimezonesInitialized() {
+    if (_timezonesInitialized) return;
+    _timezonesInitialized = true;
+    try {
+      tz_data.initializeTimeZones();
+    } catch (e) {
+      debugPrint('Timezone init skipped: $e');
     }
   }
 
@@ -387,6 +488,10 @@ class PushNotificationService extends GetxService with WidgetsBindingObserver {
   void _handleLocalNotificationPayload(String? payload) {
     final parsed = _parsePayload(payload);
     if (parsed == null) return;
+    if (parsed['route'] == 'sessions') {
+      Get.toNamed(AppRoutes.sessions);
+      return;
+    }
     _navigateToChat(
       conversationId: parsed['conversationId'] ?? '',
       partnerUid: parsed['partnerUid'] ?? '',
@@ -398,6 +503,10 @@ class PushNotificationService extends GetxService with WidgetsBindingObserver {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is Map) {
+        final route = (decoded['route'] ?? '').toString().trim();
+        if (route == 'sessions') {
+          return {'route': 'sessions'};
+        }
         final conversationId =
             (decoded['conversationId'] ?? '').toString().trim();
         final senderUid = (decoded['senderUid'] ?? '').toString().trim();

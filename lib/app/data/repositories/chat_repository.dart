@@ -209,8 +209,12 @@ class ChatRepository {
     required SwapModel swap,
     String note = '',
   }) async {
-    final summary =
-        'Swap Proposal: ${swap.requesterOffersSkill} <-> ${swap.recipientOffersSkill}';
+    final summary = (swap.requesterOffersSkill.isNotEmpty &&
+            swap.recipientOffersSkill.isNotEmpty)
+        ? 'Swap Proposal: ${swap.requesterOffersSkill} <-> ${swap.recipientOffersSkill}'
+        : swap.requesterOffersSkill.isNotEmpty
+            ? 'Mentorship Offer: Teaching ${swap.requesterOffersSkill}'
+            : 'Learning Request: ${swap.recipientOffersSkill}';
     await _writeMessage(
       conversationId: conversationId,
       senderUid: senderUid,

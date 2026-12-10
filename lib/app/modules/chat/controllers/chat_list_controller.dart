@@ -108,7 +108,10 @@ class ChatListController extends GetxController {
     isLoading.value = false;
   }
 
-  Future<void> openChatWithUser(UserModel partner) async {
+  Future<void> openChatWithUser(
+    UserModel partner, {
+    String initialDraft = '',
+  }) async {
     if (!autoLoad) return;
     if (isOpeningChat.value) return;
 
@@ -145,6 +148,8 @@ class ChatListController extends GetxController {
           'conversation': conversation,
           'partner': partner,
           'partnerUid': partner.uid,
+          if (initialDraft.trim().isNotEmpty)
+            'initialDraft': initialDraft.trim(),
         },
       );
     } catch (e, stack) {
@@ -163,11 +168,12 @@ class ChatListController extends GetxController {
     required String partnerUid,
     String fallbackName = 'Skill Partner',
     String fallbackPhotoUrl = '',
+    String initialDraft = '',
   }) async {
     if (!autoLoad) return;
     final loadedPartner = await _userRepository.getUser(partnerUid);
     if (loadedPartner != null) {
-      await openChatWithUser(loadedPartner);
+      await openChatWithUser(loadedPartner, initialDraft: initialDraft);
       return;
     }
 
@@ -179,6 +185,7 @@ class ChatListController extends GetxController {
         profileImageUrl: fallbackPhotoUrl,
         authProvider: 'email',
       ),
+      initialDraft: initialDraft,
     );
   }
 

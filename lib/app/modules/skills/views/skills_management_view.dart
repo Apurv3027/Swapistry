@@ -120,7 +120,12 @@ class SkillsManagementView extends GetView<SkillsController> {
               child: SafeArea(
                 bottom: false,
                 child: ResponsiveCenter(
-                  maxWidth: 760,
+                  maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+                    screenWidth,
+                    phoneMax: 620,
+                    tabletMax: 860,
+                    desktopMax: 1080,
+                  ),
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       isCompact ? 4 : 10,
@@ -189,7 +194,12 @@ class SkillsManagementView extends GetView<SkillsController> {
                       24,
                     ),
                     child: ResponsiveCenter(
-                      maxWidth: 760,
+                      maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+                        screenWidth,
+                        phoneMax: 620,
+                        tabletMax: 860,
+                        desktopMax: 1080,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -219,25 +229,26 @@ class SkillsManagementView extends GetView<SkillsController> {
                           if (skills.isEmpty)
                             _buildEmptyState(context, isTeaching: isTeaching)
                           else
-                            ...skills.map(
-                              (skill) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: SkillDetailCard(
-                                  skill: skill,
-                                  isTeaching: isTeaching,
-                                  onEdit: () => _openSkillForm(
-                                    context,
-                                    isTeaching: isTeaching,
-                                    existingSkill: skill,
-                                    isEditing: true,
-                                  ),
-                                  onDelete: () => _confirmDelete(
-                                    context,
-                                    skill,
-                                    isTeaching: isTeaching,
-                                  ),
-                                ),
-                              ),
+                            ResponsiveCardGrid(
+                              children: skills
+                                  .map(
+                                    (skill) => SkillDetailCard(
+                                      skill: skill,
+                                      isTeaching: isTeaching,
+                                      onEdit: () => _openSkillForm(
+                                        context,
+                                        isTeaching: isTeaching,
+                                        existingSkill: skill,
+                                        isEditing: true,
+                                      ),
+                                      onDelete: () => _confirmDelete(
+                                        context,
+                                        skill,
+                                        isTeaching: isTeaching,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
                             ),
                         ],
                       ),
@@ -257,7 +268,12 @@ class SkillsManagementView extends GetView<SkillsController> {
               border: Border(top: BorderSide(color: AppColors.warmBeige)),
             ),
             child: ResponsiveCenter(
-              maxWidth: 760,
+              maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+                screenWidth,
+                phoneMax: 620,
+                tabletMax: 860,
+                desktopMax: 1080,
+              ),
               child: Obx(() {
                 final isTeaching = controller.isTeachingTab;
                 return Row(

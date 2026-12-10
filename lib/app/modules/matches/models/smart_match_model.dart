@@ -82,7 +82,8 @@ class SmartMatchResult {
     if (isPerfectMatch && roundedScore >= 75) return 'Perfect Skill Match';
     if (isPerfectMatch) return 'Mutual Skill Match';
     if (theyTeachYouWant.isNotEmpty) return 'Can Teach You';
-    return 'Wants to Learn From You';
+    if (youTeachTheyWant.isNotEmpty) return 'Wants to Learn From You';
+    return 'Peer Teacher Exchange';
   }
 
   String get locationLabel {
@@ -192,9 +193,17 @@ abstract final class SmartMatchingEngine {
     final isPerfectMatch =
         theyTeachYouWant.isNotEmpty && youTeachTheyWant.isNotEmpty;
 
+    final isTeacherToTeacherPeer =
+        currentUser.isTeacher &&
+        !currentUser.isLearner &&
+        partner.isTeacher &&
+        !partner.isLearner &&
+        myTeach.isNotEmpty &&
+        partnerTeach.isNotEmpty;
+
     final double skillScore;
     if (bestPartnerToMe == 0 && bestMeToPartner == 0) {
-      skillScore = 0.0;
+      skillScore = isTeacherToTeacherPeer ? 40.0 : 0.0;
     } else if (bestPartnerToMe > 0 && bestMeToPartner > 0) {
       final mutualBase = 50.0 * bestPartnerToMe + 50.0 * bestMeToPartner;
       skillScore = mutualBase.clamp(0.0, 100.0);
@@ -286,7 +295,12 @@ abstract final class SmartMatchingEngine {
                     youTeach: youTeachTheyWant.first,
                     youLearn: partnerTeach.first,
                   )
-                : null;
+                : (isTeacherToTeacherPeer)
+                    ? SkillExchangePair(
+                        youTeach: myTeach.first,
+                        youLearn: partnerTeach.first,
+                      )
+                    : null;
 
     return SmartMatchResult(
       partner: partner,

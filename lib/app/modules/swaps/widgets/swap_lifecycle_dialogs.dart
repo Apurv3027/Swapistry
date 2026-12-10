@@ -324,6 +324,7 @@ Future<void> showSwapDetailsSheet(
   required SwapModel swap,
   required String myUid,
   VoidCallback? onChat,
+  VoidCallback? onRequestScheduleChat,
   VoidCallback? onAccept,
   VoidCallback? onReject,
   VoidCallback? onCancel,
@@ -336,11 +337,15 @@ Future<void> showSwapDetailsSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: ResponsiveBreakpoints.sheetConstraints(680),
     backgroundColor: AppColors.scaffoldBackground,
     builder: (sheetCtx) {
       final partnerName = swap.partnerName(myUid);
-      final sheetHeight =
-          (MediaQuery.sizeOf(sheetCtx).height * 0.85).clamp(400.0, 760.0);
+      final sheetHeight = ResponsiveBreakpoints.adaptiveSheetHeight(
+        sheetCtx,
+        ratio: 0.85,
+        maxHeight: 760,
+      );
 
       String formatDateTime(DateTime? dt) {
         if (dt == null) return 'Not set';
@@ -456,13 +461,17 @@ Future<void> showSwapDetailsSheet(
                             ),
                             const SizedBox(height: 14),
                             _DetailMetaRow(
-                              label: 'YOU OFFER',
-                              value: swap.skillYouTeach(myUid),
+                              label: swap.canUserTeachInSwap(myUid)
+                                  ? 'YOU OFFER'
+                                  : 'YOUR ROLE',
+                              value: swap.displayTeachLabel(myUid),
                             ),
                             const SizedBox(height: 8),
                             _DetailMetaRow(
-                              label: 'YOU WANT',
-                              value: swap.skillYouLearn(myUid),
+                              label: swap.canUserLearnInSwap(myUid)
+                                  ? 'YOU WANT'
+                                  : 'PARTNER ROLE',
+                              value: swap.displayLearnLabel(myUid),
                             ),
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 10),
@@ -554,6 +563,22 @@ Future<void> showSwapDetailsSheet(
                                 size: 17,
                               ),
                               label: const Text('Chat Partner'),
+                            ),
+                          if (onRequestScheduleChat != null)
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(sheetCtx).pop();
+                                onRequestScheduleChat();
+                              },
+                              icon: const Icon(
+                                Icons.schedule_send_outlined,
+                                size: 17,
+                              ),
+                              label: Text(
+                                swap.isScheduled
+                                    ? 'Message Teacher to Reschedule'
+                                    : 'Message Teacher to Schedule',
+                              ),
                             ),
                           if (onAccept != null)
                             ElevatedButton.icon(

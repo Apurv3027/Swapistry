@@ -10,6 +10,7 @@ abstract class AppRoutes {
   static const explore = '/explore';
   static const matches = '/matches';
   static const swaps = '/swaps';
+  static const sessions = '/sessions';
   static const chats = '/chats';
   static const chatRoom = '/chat-room';
   static const skillsManagement = '/skills-management';

@@ -73,7 +73,12 @@ class ExploreView extends GetView<ExploreController> {
                     24,
                   ),
                   child: ResponsiveCenter(
-                    maxWidth: 820,
+                    maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+                      screenWidth,
+                      phoneMax: 620,
+                      tabletMax: 860,
+                      desktopMax: 1080,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -99,17 +104,18 @@ class ExploreView extends GetView<ExploreController> {
                         else if (candidates.isEmpty)
                           _buildEmptyState(activeFilters)
                         else
-                          ...candidates.map(
-                            (candidate) => Padding(
-                              padding: const EdgeInsets.only(bottom: 14),
-                              child: ExploreMentorCard(
-                                candidate: candidate,
-                                onTap: () => showExploreMentorDetailSheet(
-                                  context,
-                                  candidate: candidate,
-                                ),
-                              ),
-                            ),
+                          ResponsiveCardGrid(
+                            children: candidates
+                                .map(
+                                  (candidate) => ExploreMentorCard(
+                                    candidate: candidate,
+                                    onTap: () => showExploreMentorDetailSheet(
+                                      context,
+                                      candidate: candidate,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
                           ),
                       ],
                     ),
@@ -145,7 +151,12 @@ class ExploreView extends GetView<ExploreController> {
       child: SafeArea(
         bottom: false,
         child: ResponsiveCenter(
-          maxWidth: 820,
+          maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+            MediaQuery.sizeOf(context).width,
+            phoneMax: 620,
+            tabletMax: 860,
+            desktopMax: 1080,
+          ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               horizontalPad,

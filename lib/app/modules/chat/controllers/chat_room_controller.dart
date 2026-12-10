@@ -79,6 +79,14 @@ class ChatRoomController extends GetxController {
           (args['partnerUid'] as String).isNotEmpty) {
         _partnerUidArg = args['partnerUid'] as String;
       }
+      if (args['initialDraft'] is String &&
+          (args['initialDraft'] as String).trim().isNotEmpty) {
+        final draft = (args['initialDraft'] as String).trim();
+        textController.text = draft;
+        textController.selection = TextSelection.collapsed(
+          offset: draft.length,
+        );
+      }
     }
 
     if (!autoLoad) {

@@ -26,6 +26,7 @@ Future<ExploreFilterResult?> showExploreFilterSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: ResponsiveBreakpoints.sheetConstraints(620),
     backgroundColor: AppColors.scaffoldBackground,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -73,8 +74,11 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final sheetHeight =
-        (MediaQuery.sizeOf(context).height * 0.86).clamp(380.0, 760.0);
+    final sheetHeight = ResponsiveBreakpoints.adaptiveSheetHeight(
+      context,
+      ratio: 0.86,
+      maxHeight: 760,
+    );
 
     return SizedBox(
       height: sheetHeight,

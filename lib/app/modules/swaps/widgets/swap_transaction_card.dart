@@ -12,6 +12,7 @@ class SwapTransactionCard extends StatelessWidget {
     this.isSubmitting = false,
     this.onTapDetails,
     this.onChat,
+    this.onRequestScheduleChat,
     this.onAccept,
     this.onReject,
     this.onCancel,
@@ -26,6 +27,7 @@ class SwapTransactionCard extends StatelessWidget {
   final bool isSubmitting;
   final VoidCallback? onTapDetails;
   final VoidCallback? onChat;
+  final VoidCallback? onRequestScheduleChat;
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
   final VoidCallback? onCancel;
@@ -130,9 +132,11 @@ class SwapTransactionCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'YOU OFFER',
-                              style: TextStyle(
+                            Text(
+                              swap.canUserTeachInSwap(myUid)
+                                  ? 'YOU OFFER'
+                                  : 'YOUR ROLE',
+                              style: const TextStyle(
                                 color: AppColors.mutedGrey,
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
@@ -141,7 +145,7 @@ class SwapTransactionCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              swap.skillYouTeach(myUid),
+                              swap.displayTeachLabel(myUid),
                               style: const TextStyle(
                                 color: AppColors.darkPlum,
                                 fontSize: 13.5,
@@ -163,9 +167,11 @@ class SwapTransactionCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            const Text(
-                              'YOU WANT',
-                              style: TextStyle(
+                            Text(
+                              swap.canUserLearnInSwap(myUid)
+                                  ? 'YOU WANT'
+                                  : 'PARTNER ROLE',
+                              style: const TextStyle(
                                 color: AppColors.mutedGrey,
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
@@ -174,7 +180,7 @@ class SwapTransactionCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              swap.skillYouLearn(myUid),
+                              swap.displayLearnLabel(myUid),
                               textAlign: TextAlign.end,
                               style: const TextStyle(
                                 color: AppColors.darkPlum,
@@ -370,8 +376,10 @@ class SwapTransactionCard extends StatelessWidget {
     }
 
     if (swap.isConfirmedActive) {
-      final canSchedule = swap.isAccepted || swap.isScheduled;
-      final canStart = swap.isAccepted || swap.isScheduled;
+      final isTeacherInSwap = swap.canUserTeachInSwap(myUid);
+      final canSchedule =
+          isTeacherInSwap && (swap.isAccepted || swap.isScheduled);
+      final canStart = isTeacherInSwap && (swap.isAccepted || swap.isScheduled);
       final userCompleted = swap.hasUserMarkedCompleted(myUid);
 
       return Wrap(
@@ -393,6 +401,23 @@ class SwapTransactionCard extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.event_available_rounded, size: 16),
                   label: Text(swap.isScheduled ? 'Reschedule' : 'Schedule'),
+                ),
+              if (!isTeacherInSwap &&
+                  (swap.isAccepted || swap.isScheduled) &&
+                  (onRequestScheduleChat != null || onChat != null))
+                OutlinedButton.icon(
+                  onPressed:
+                      isSubmitting ? null : (onRequestScheduleChat ?? onChat),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+                  label: Text(
+                    swap.isScheduled
+                        ? 'Message Teacher to Reschedule'
+                        : 'Message Teacher to Schedule',
+                  ),
                 ),
               if (canStart && onStart != null)
                 ElevatedButton.icon(

@@ -316,6 +316,25 @@ class DashboardView extends GetView<DashboardController> {
         SizedBox(
           height: 50,
           child: ElevatedButton.icon(
+            onPressed: () => Get.toNamed(AppRoutes.sessions),
+            style: AppButtonStyles.secondary.copyWith(
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.calendar_month_rounded, size: 20),
+            label: const Text(
+              'Session Calendar & Schedule',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton.icon(
             onPressed: () => Get.toNamed(AppRoutes.skillsManagement),
             style: AppButtonStyles.secondary.copyWith(
               shape: WidgetStatePropertyAll(
@@ -377,6 +396,25 @@ class DashboardView extends GetView<DashboardController> {
                   icon: const Icon(Icons.swap_horiz_rounded, size: 20),
                   label: const Text(
                     'Swap Management & History',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: () => Get.toNamed(AppRoutes.sessions),
+                  style: AppButtonStyles.secondary.copyWith(
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.calendar_month_rounded, size: 20),
+                  label: const Text(
+                    'Session Calendar & Schedule',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                 ),

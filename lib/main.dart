@@ -19,13 +19,19 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
+  const appCheckDebugToken = String.fromEnvironment(
+    'SWAPISTRY_APP_CHECK_DEBUG_TOKEN',
+  );
+  final resolvedDebugToken =
+      appCheckDebugToken.trim().isNotEmpty ? appCheckDebugToken.trim() : null;
+
   try {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
+          ? AndroidDebugProvider(debugToken: resolvedDebugToken)
           : const AndroidPlayIntegrityProvider(),
       providerApple: kDebugMode
-          ? const AppleDebugProvider()
+          ? AppleDebugProvider(debugToken: resolvedDebugToken)
           : const AppleAppAttestWithDeviceCheckFallbackProvider(),
     );
   } catch (e) {
