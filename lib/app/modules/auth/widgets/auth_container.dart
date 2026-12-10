@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../widgets/responsive_layout.dart';
 
 class AuthContainer extends StatelessWidget {
   const AuthContainer({
@@ -14,6 +15,10 @@ class AuthContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final horizontalPad = screenWidth < ResponsiveBreakpoints.compactPhone
+        ? 20.0
+        : (screenWidth >= ResponsiveBreakpoints.tablet ? 36.0 : 30.0);
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Container(
@@ -26,9 +31,9 @@ class AuthContainer extends StatelessWidget {
         ),
       ),
       padding: EdgeInsets.fromLTRB(
-        30,
+        horizontalPad,
         28,
-        30,
+        horizontalPad,
         bottomInset > 0 ? bottomInset + 16 : 28,
       ),
       child: child,

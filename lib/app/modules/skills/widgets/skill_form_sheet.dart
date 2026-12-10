@@ -25,6 +25,7 @@ Future<SkillModel?> showSkillFormSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: ResponsiveBreakpoints.sheetConstraints(600),
     backgroundColor: AppColors.scaffoldBackground,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -297,10 +298,12 @@ class _SkillFormSheetState extends State<_SkillFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final bottomInset = media.viewInsets.bottom;
-    final sheetHeight =
-        (media.size.height * (_isEditing ? 0.82 : 0.9)).clamp(360.0, 780.0);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final sheetHeight = ResponsiveBreakpoints.adaptiveSheetHeight(
+      context,
+      ratio: _isEditing ? 0.82 : 0.9,
+      maxHeight: 780,
+    );
 
     final catalogMatches = _filteredCatalog();
     final customMatches = widget.communitySuggestions.where((item) {

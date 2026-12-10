@@ -80,24 +80,26 @@ class SessionsView extends GetView<SessionsController> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Cancel Scheduled Session?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Cancel ${session.skillName} with ${session.partnerName(controller.myUid)} on ${session.formattedDate}?',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              maxLines: 2,
-              maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Reason (Optional)',
-                hintText: 'Schedule conflict, need another time...',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Cancel ${session.skillName} with ${session.partnerName(controller.myUid)} on ${session.formattedDate}?',
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                maxLines: 2,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (Optional)',
+                  hintText: 'Schedule conflict, need another time...',
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -206,7 +208,12 @@ class SessionsView extends GetView<SessionsController> {
                       90,
                     ),
                     child: ResponsiveCenter(
-                      maxWidth: 860,
+                      maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+                        screenWidth,
+                        phoneMax: 620,
+                        tabletMax: 880,
+                        desktopMax: 1120,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -225,51 +232,89 @@ class SessionsView extends GetView<SessionsController> {
                               body: controller.errorMessage.value,
                             )
                           else if (tab == 0) ...[
-                            SessionCalendarWidget(
-                              displayedMonth: controller.selectedMonth.value,
-                              selectedDate: controller.selectedDate.value,
-                              sessions: controller.allSessions.toList(),
-                              onSelectDate: controller.selectDate,
-                              onPreviousMonth: () => controller.changeMonth(-1),
-                              onNextMonth: () => controller.changeMonth(1),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Sessions on ${SessionModel.formatFullDate(controller.selectedDate.value)}',
-                                    style: const TextStyle(
-                                      color: AppColors.darkPlum,
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.w700,
+                            if (screenWidth >= 840)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    flex: 5,
+                                    child: SessionCalendarWidget(
+                                      displayedMonth:
+                                          controller.selectedMonth.value,
+                                      selectedDate:
+                                          controller.selectedDate.value,
+                                      sessions: controller.allSessions.toList(),
+                                      onSelectDate: controller.selectDate,
+                                      onPreviousMonth: () =>
+                                          controller.changeMonth(-1),
+                                      onNextMonth: () =>
+                                          controller.changeMonth(1),
                                     ),
                                   ),
-                                ),
-                                if (controller.schedulableSwaps.isNotEmpty)
-                                  TextButton.icon(
-                                    onPressed: () => _openScheduleSheet(context),
-                                    icon: const Icon(Icons.add_rounded, size: 18),
-                                    label: const Text('Add'),
+                                  const SizedBox(width: 18),
+                                  Expanded(
+                                    flex: 6,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        _buildSelectedDayHeader(context),
+                                        const SizedBox(height: 8),
+                                        if (selectedDaySessions.isEmpty)
+                                          _buildEmptyCard(
+                                            icon: Icons.calendar_today_outlined,
+                                            title: 'No sessions on this date',
+                                            body: controller
+                                                    .schedulableSwaps.isNotEmpty
+                                                ? 'Tap Schedule Session to book a slot with an accepted swap partner.'
+                                                : 'Accepted teachers schedule sessions and set meeting links here. Message your teacher in Chat to request a time.',
+                                          )
+                                        else
+                                          ...selectedDaySessions.map(
+                                            (s) => Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 14,
+                                              ),
+                                              child: _buildSessionCard(
+                                                context,
+                                                s,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            if (selectedDaySessions.isEmpty)
-                              _buildEmptyCard(
-                                icon: Icons.calendar_today_outlined,
-                                title: 'No sessions on this date',
-                                body: controller.schedulableSwaps.isNotEmpty
-                                    ? 'Tap Schedule Session to book a slot with an accepted swap partner.'
-                                    : 'Accepted teachers schedule sessions and set meeting links here. Message your teacher in Chat to request a time.',
+                                ],
                               )
-                            else
-                              ...selectedDaySessions.map(
-                                (s) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 14),
-                                  child: _buildSessionCard(context, s),
-                                ),
+                            else ...[
+                              SessionCalendarWidget(
+                                displayedMonth: controller.selectedMonth.value,
+                                selectedDate: controller.selectedDate.value,
+                                sessions: controller.allSessions.toList(),
+                                onSelectDate: controller.selectDate,
+                                onPreviousMonth: () =>
+                                    controller.changeMonth(-1),
+                                onNextMonth: () => controller.changeMonth(1),
                               ),
+                              const SizedBox(height: 16),
+                              _buildSelectedDayHeader(context),
+                              const SizedBox(height: 8),
+                              if (selectedDaySessions.isEmpty)
+                                _buildEmptyCard(
+                                  icon: Icons.calendar_today_outlined,
+                                  title: 'No sessions on this date',
+                                  body: controller.schedulableSwaps.isNotEmpty
+                                      ? 'Tap Schedule Session to book a slot with an accepted swap partner.'
+                                      : 'Accepted teachers schedule sessions and set meeting links here. Message your teacher in Chat to request a time.',
+                                )
+                              else
+                                ...selectedDaySessions.map(
+                                  (s) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 14),
+                                    child: _buildSessionCard(context, s),
+                                  ),
+                                ),
+                            ],
                           ] else if (tab == 1) ...[
                             if (upcoming.isEmpty)
                               _buildEmptyCard(
@@ -280,11 +325,10 @@ class SessionsView extends GetView<SessionsController> {
                                     : 'Accepted swaps appear here once you book a date and time.',
                               )
                             else
-                              ...upcoming.map(
-                                (s) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 14),
-                                  child: _buildSessionCard(context, s),
-                                ),
+                              ResponsiveCardGrid(
+                                children: upcoming
+                                    .map((s) => _buildSessionCard(context, s))
+                                    .toList(),
                               ),
                           ] else ...[
                             if (history.isEmpty)
@@ -295,11 +339,10 @@ class SessionsView extends GetView<SessionsController> {
                                     'Completed and cancelled skill exchange sessions are recorded here.',
                               )
                             else
-                              ...history.map(
-                                (s) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 14),
-                                  child: _buildSessionCard(context, s),
-                                ),
+                              ResponsiveCardGrid(
+                                children: history
+                                    .map((s) => _buildSessionCard(context, s))
+                                    .toList(),
                               ),
                           ],
                         ],
@@ -327,24 +370,26 @@ class SessionsView extends GetView<SessionsController> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Message Teacher to Reschedule'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Only the teacher can update the session schedule. Send a message with your preferred timing.',
-              style: TextStyle(color: AppColors.mutedGrey, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: noteController,
-              maxLines: 3,
-              maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Message to Teacher',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Only the teacher can update the session schedule. Send a message with your preferred timing.',
+                style: TextStyle(color: AppColors.mutedGrey, fontSize: 13),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteController,
+                maxLines: 3,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  labelText: 'Message to Teacher',
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -426,7 +471,12 @@ class SessionsView extends GetView<SessionsController> {
       child: SafeArea(
         bottom: false,
         child: ResponsiveCenter(
-          maxWidth: 860,
+          maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+            MediaQuery.sizeOf(context).width,
+            phoneMax: 620,
+            tabletMax: 880,
+            desktopMax: 1120,
+          ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               horizontalPad,
@@ -491,39 +541,51 @@ class SessionsView extends GetView<SessionsController> {
     );
   }
 
-  Widget _buildStatsStrip() {
+  Widget _buildSelectedDayHeader(BuildContext context) {
     return Row(
       children: [
         Expanded(
-          child: _StatPill(
-            label: 'Upcoming',
-            value: '${controller.upcomingSessions.length}',
-            accent: AppColors.royalPlum,
+          child: Text(
+            'Sessions on ${SessionModel.formatFullDate(controller.selectedDate.value)}',
+            style: const TextStyle(
+              color: AppColors.darkPlum,
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _StatPill(
-            label: 'Today',
-            value: '${controller.scheduledTodayCount}',
-            accent: AppColors.terracotta,
+        if (controller.schedulableSwaps.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => _openScheduleSheet(context),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Add'),
           ),
+      ],
+    );
+  }
+
+  Widget _buildStatsStrip() {
+    return ResponsiveSummaryStrip(
+      children: [
+        _StatPill(
+          label: 'Upcoming',
+          value: '${controller.upcomingSessions.length}',
+          accent: AppColors.royalPlum,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _StatPill(
-            label: 'Completed',
-            value: '${controller.completedCount}',
-            accent: AppColors.sageGreen,
-          ),
+        _StatPill(
+          label: 'Today',
+          value: '${controller.scheduledTodayCount}',
+          accent: AppColors.terracotta,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _StatPill(
-            label: 'Cancelled',
-            value: '${controller.cancelledCount}',
-            accent: AppColors.mutedGrey,
-          ),
+        _StatPill(
+          label: 'Completed',
+          value: '${controller.completedCount}',
+          accent: AppColors.sageGreen,
+        ),
+        _StatPill(
+          label: 'Cancelled',
+          value: '${controller.cancelledCount}',
+          accent: AppColors.mutedGrey,
         ),
       ],
     );

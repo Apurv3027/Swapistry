@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/swap_model.dart';
 import '../../../routes/app_routes.dart';
+import '../../../widgets/responsive_layout.dart';
 import '../../matches/widgets/swap_request_dialog.dart';
 import '../controllers/chat_room_controller.dart';
 import '../widgets/chat_message_bubble.dart';
@@ -174,14 +175,22 @@ class ChatRoomView extends GetView<ChatRoomController> {
   }) {
     final photoUrl = controller.partnerPhotoUrl;
     final name = controller.partnerDisplayName;
+    final maxWidth = ResponsiveBreakpoints.contentMaxWidth(
+      MediaQuery.sizeOf(context).width,
+      phoneMax: 640,
+      tabletMax: 840,
+      desktopMax: 920,
+    );
 
     return Container(
       color: AppColors.royalPlum,
       child: SafeArea(
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 6, 6, 10),
-          child: Row(
+        child: ResponsiveCenter(
+          maxWidth: maxWidth,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 10),
+            child: Row(
             children: [
               IconButton(
                 onPressed: () => Get.back<void>(),
@@ -339,6 +348,7 @@ class ChatRoomView extends GetView<ChatRoomController> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
@@ -348,6 +358,12 @@ class ChatRoomView extends GetView<ChatRoomController> {
     required SwapModel? openSwap,
   }) {
     final myUid = controller.myUid;
+    final maxWidth = ResponsiveBreakpoints.contentMaxWidth(
+      MediaQuery.sizeOf(context).width,
+      phoneMax: 640,
+      tabletMax: 840,
+      desktopMax: 920,
+    );
 
     if (openSwap != null && openSwap.isConfirmedActive) {
       return Container(
@@ -357,46 +373,63 @@ class ChatRoomView extends GetView<ChatRoomController> {
           color: AppColors.sageGreen.withValues(alpha: 0.16),
           border: const Border(bottom: BorderSide(color: AppColors.warmBeige)),
         ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.check_circle_outline_rounded,
-              color: AppColors.sageGreen,
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${openSwap.statusLabel}: ${openSwap.exchangeHeadline(myUid)}',
-                style: const TextStyle(
-                  color: AppColors.darkPlum,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
+        child: ResponsiveCenter(
+          maxWidth: maxWidth,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline_rounded,
+                    color: AppColors.sageGreen,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${openSwap.statusLabel}: ${openSwap.exchangeHeadline(myUid)}',
+                      style: const TextStyle(
+                        color: AppColors.darkPlum,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: 'Session Calendar',
-              onPressed: () => Get.toNamed(AppRoutes.sessions),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-              icon: const Icon(
-                Icons.calendar_month_rounded,
-                size: 19,
-                color: AppColors.royalPlum,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Session Calendar',
+                    onPressed: () => Get.toNamed(AppRoutes.sessions),
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 34, minHeight: 34),
+                    icon: const Icon(
+                      Icons.calendar_month_rounded,
+                      size: 19,
+                      color: AppColors.royalPlum,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  OutlinedButton(
+                    onPressed: () => Get.toNamed(AppRoutes.swaps),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    child: const Text('Manage', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 4),
-            OutlinedButton(
-              onPressed: () => Get.toNamed(AppRoutes.swaps),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              child: const Text('Manage', style: TextStyle(fontSize: 12)),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -409,7 +442,9 @@ class ChatRoomView extends GetView<ChatRoomController> {
           color: AppColors.paleLavender,
           border: Border(bottom: BorderSide(color: AppColors.warmBeige)),
         ),
-        child: Wrap(
+        child: ResponsiveCenter(
+          maxWidth: maxWidth,
+          child: Wrap(
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -450,6 +485,7 @@ class ChatRoomView extends GetView<ChatRoomController> {
               ],
             ),
           ],
+          ),
         ),
       );
     }
@@ -462,25 +498,28 @@ class ChatRoomView extends GetView<ChatRoomController> {
           color: AppColors.champagneGold.withValues(alpha: 0.22),
           border: const Border(bottom: BorderSide(color: AppColors.warmBeige)),
         ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.hourglass_top_rounded,
-              color: AppColors.darkPlum,
-              size: 16,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Sent: ${openSwap.exchangeHeadline(myUid)} · Waiting acceptance',
-                style: const TextStyle(
-                  color: AppColors.darkPlum,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+        child: ResponsiveCenter(
+          maxWidth: maxWidth,
+          child: Row(
+            children: [
+              const Icon(
+                Icons.hourglass_top_rounded,
+                color: AppColors.darkPlum,
+                size: 16,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Sent: ${openSwap.exchangeHeadline(myUid)} · Waiting acceptance',
+                  style: const TextStyle(
+                    color: AppColors.darkPlum,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -494,48 +533,72 @@ class ChatRoomView extends GetView<ChatRoomController> {
         color: AppColors.pureWhite,
         border: Border(bottom: BorderSide(color: AppColors.warmBeige)),
       ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.auto_awesome_outlined,
-            color: AppColors.royalPlum,
-            size: 16,
-          ),
-          const SizedBox(width: 8),
-          const Expanded(
-            child: Text(
-              'Discuss learning goals, then propose a swap.',
-              style: TextStyle(
-                color: AppColors.mutedGrey,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
+      child: ResponsiveCenter(
+        maxWidth: maxWidth,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.auto_awesome_outlined,
+                  color: AppColors.royalPlum,
+                  size: 16,
+                ),
+                SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Discuss learning goals, then propose a swap.',
+                    style: TextStyle(
+                      color: AppColors.mutedGrey,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            ElevatedButton(
+              onPressed: () => _openProposeSwapDialog(context),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: const Text(
+                'Propose Swap',
+                style: TextStyle(fontSize: 12),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton(
-            onPressed: () => _openProposeSwapDialog(context),
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 32),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-            ),
-            child: const Text(
-              'Propose Swap',
-              style: TextStyle(fontSize: 12),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildMessagesList(BuildContext context) {
     final list = controller.messages;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final maxWidth = ResponsiveBreakpoints.contentMaxWidth(
+      screenWidth,
+      phoneMax: 640,
+      tabletMax: 840,
+      desktopMax: 920,
+    );
+    final sidePad = screenWidth > maxWidth
+        ? ((screenWidth - maxWidth) / 2) + 14
+        : 14.0;
+
     if (list.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Container(
+          child: ResponsiveCenter(
+            maxWidth: 460,
+            child: Container(
             padding: const EdgeInsets.all(20),
             decoration: AppDecorations.card(radius: 20),
             child: Column(
@@ -570,12 +633,13 @@ class ChatRoomView extends GetView<ChatRoomController> {
             ),
           ),
         ),
+        ),
       );
     }
 
     return ListView.builder(
       reverse: true,
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      padding: EdgeInsets.fromLTRB(sidePad, 14, sidePad, 12),
       itemCount: list.length,
       itemBuilder: (context, index) {
         final msg = list[index];
@@ -662,6 +726,12 @@ class ChatRoomView extends GetView<ChatRoomController> {
   }
 
   Widget _buildComposerArea(BuildContext context) {
+    final maxWidth = ResponsiveBreakpoints.contentMaxWidth(
+      MediaQuery.sizeOf(context).width,
+      phoneMax: 640,
+      tabletMax: 840,
+      desktopMax: 920,
+    );
     if (controller.isBlocked) {
       return Container(
         width: double.infinity,
@@ -672,7 +742,9 @@ class ChatRoomView extends GetView<ChatRoomController> {
         ),
         child: SafeArea(
           top: false,
-          child: Row(
+          child: ResponsiveCenter(
+            maxWidth: maxWidth,
+            child: Row(
             children: [
               const Icon(
                 Icons.block_rounded,
@@ -699,6 +771,7 @@ class ChatRoomView extends GetView<ChatRoomController> {
                 ),
             ],
           ),
+          ),
         ),
       );
     }
@@ -711,7 +784,9 @@ class ChatRoomView extends GetView<ChatRoomController> {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: ResponsiveCenter(
+          maxWidth: maxWidth,
+          child: Row(
           children: [
             if (controller.isUploadingImage.value)
               const Padding(
@@ -786,6 +861,7 @@ class ChatRoomView extends GetView<ChatRoomController> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

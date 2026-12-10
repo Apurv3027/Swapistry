@@ -124,7 +124,12 @@ class MatchesView extends GetView<MatchesController> {
                     24,
                   ),
                   child: ResponsiveCenter(
-                    maxWidth: 820,
+                    maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+                      screenWidth,
+                      phoneMax: 620,
+                      tabletMax: 860,
+                      desktopMax: 1080,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -158,33 +163,37 @@ class MatchesView extends GetView<MatchesController> {
                                   Get.toNamed(AppRoutes.skillsManagement),
                             )
                           else
-                            ...recs.map(
-                              (match) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: SmartMatchCard(
-                                  match: match,
-                                  myUid: controller.myUid,
-                                  existingSwap: controller.openSwapWithPartner(
-                                    match.partner.uid,
-                                  ),
-                                  onRequestSwap: () =>
-                                      _openRequestDialog(context, match),
-                                  onRespondToSwap: () {
-                                    final swap = controller.openSwapWithPartner(
-                                      match.partner.uid,
-                                    );
-                                    if (swap != null && swap.isConfirmedActive) {
-                                      controller.setSection(2);
-                                    } else {
-                                      controller.setSection(1);
-                                    }
-                                  },
-                                  onViewProfile: () =>
-                                      _openPartnerProfile(context, match),
-                                  onChat: () =>
-                                      _openChatWithUser(match.partner),
-                                ),
-                              ),
+                            ResponsiveCardGrid(
+                              children: recs
+                                  .map(
+                                    (match) => SmartMatchCard(
+                                      match: match,
+                                      myUid: controller.myUid,
+                                      existingSwap:
+                                          controller.openSwapWithPartner(
+                                        match.partner.uid,
+                                      ),
+                                      onRequestSwap: () =>
+                                          _openRequestDialog(context, match),
+                                      onRespondToSwap: () {
+                                        final swap =
+                                            controller.openSwapWithPartner(
+                                          match.partner.uid,
+                                        );
+                                        if (swap != null &&
+                                            swap.isConfirmedActive) {
+                                          controller.setSection(2);
+                                        } else {
+                                          controller.setSection(1);
+                                        }
+                                      },
+                                      onViewProfile: () =>
+                                          _openPartnerProfile(context, match),
+                                      onChat: () =>
+                                          _openChatWithUser(match.partner),
+                                    ),
+                                  )
+                                  .toList(),
                             ),
                         ] else if (section == 1) ...[
                           if (pending.isEmpty)
@@ -197,22 +206,24 @@ class MatchesView extends GetView<MatchesController> {
                               onAction: () => controller.setSection(0),
                             )
                           else
-                            ...pending.map(
-                              (swap) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: ActiveSwapCard(
-                                  swap: swap,
-                                  myUid: controller.myUid,
-                                  isSubmitting: controller.isSubmitting.value,
-                                  onAccept: () =>
-                                      controller.acceptRequest(swap),
-                                  onDecline: () =>
-                                      controller.declineRequest(swap),
-                                  onCancel: () =>
-                                      controller.cancelRequest(swap),
-                                  onChat: () => _openChatFromSwap(swap),
-                                ),
-                              ),
+                            ResponsiveCardGrid(
+                              children: pending
+                                  .map(
+                                    (swap) => ActiveSwapCard(
+                                      swap: swap,
+                                      myUid: controller.myUid,
+                                      isSubmitting:
+                                          controller.isSubmitting.value,
+                                      onAccept: () =>
+                                          controller.acceptRequest(swap),
+                                      onDecline: () =>
+                                          controller.declineRequest(swap),
+                                      onCancel: () =>
+                                          controller.cancelRequest(swap),
+                                      onChat: () => _openChatFromSwap(swap),
+                                    ),
+                                  )
+                                  .toList(),
                             ),
                         ] else ...[
                           if (active.isEmpty)
@@ -225,15 +236,16 @@ class MatchesView extends GetView<MatchesController> {
                               onAction: () => controller.setSection(0),
                             )
                           else
-                            ...active.map(
-                              (swap) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: ActiveSwapCard(
-                                  swap: swap,
-                                  myUid: controller.myUid,
-                                  onChat: () => _openChatFromSwap(swap),
-                                ),
-                              ),
+                            ResponsiveCardGrid(
+                              children: active
+                                  .map(
+                                    (swap) => ActiveSwapCard(
+                                      swap: swap,
+                                      myUid: controller.myUid,
+                                      onChat: () => _openChatFromSwap(swap),
+                                    ),
+                                  )
+                                  .toList(),
                             ),
                           const SizedBox(height: 4),
                           OutlinedButton.icon(
@@ -276,7 +288,12 @@ class MatchesView extends GetView<MatchesController> {
       child: SafeArea(
         bottom: false,
         child: ResponsiveCenter(
-          maxWidth: 820,
+          maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+            MediaQuery.sizeOf(context).width,
+            phoneMax: 620,
+            tabletMax: 860,
+            desktopMax: 1080,
+          ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               horizontalPad,

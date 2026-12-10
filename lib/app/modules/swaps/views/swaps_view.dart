@@ -230,7 +230,12 @@ class SwapsView extends GetView<SwapsController> {
                       24,
                     ),
                     child: ResponsiveCenter(
-                      maxWidth: 860,
+                      maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+                        screenWidth,
+                        phoneMax: 620,
+                        tabletMax: 880,
+                        desktopMax: 1080,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -274,60 +279,77 @@ class SwapsView extends GetView<SwapsController> {
                                       : 'Completed, Rejected, Cancelled, and Disputed swaps are recorded here.',
                             )
                           else
-                            ...currentItems.map(
-                              (swap) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: SwapTransactionCard(
-                                  swap: swap,
-                                  myUid: controller.myUid,
-                                  isSubmitting: controller.isSubmitting.value,
-                                  onTapDetails: () => _openDetails(context, swap),
-                                  onChat: () => _openChat(swap),
-                                  onRequestScheduleChat: swap.isConfirmedActive &&
-                                          (swap.isAccepted ||
-                                              swap.isScheduled) &&
-                                          !swap.canUserTeachInSwap(
-                                            controller.myUid,
-                                          )
-                                      ? () => _openScheduleChatWithDraft(swap)
-                                      : null,
-                                  onAccept: swap.isIncomingFor(controller.myUid)
-                                      ? () => controller.acceptRequest(swap)
-                                      : null,
-                                  onReject: swap.isIncomingFor(controller.myUid)
-                                      ? () => _handleReject(context, swap)
-                                      : null,
-                                  onSchedule: swap.isConfirmedActive &&
-                                          (swap.isAccepted ||
-                                              swap.isScheduled) &&
-                                          swap.canUserTeachInSwap(
-                                            controller.myUid,
-                                          )
-                                      ? () => _handleSchedule(context, swap)
-                                      : null,
-                                  onStart: swap.isConfirmedActive &&
-                                          (swap.isAccepted ||
-                                              swap.isScheduled) &&
-                                          swap.canUserTeachInSwap(
-                                            controller.myUid,
-                                          )
-                                      ? () => controller.startSession(swap)
-                                      : null,
-                                  onComplete: swap.isConfirmedActive &&
-                                          !swap.hasUserMarkedCompleted(
-                                            controller.myUid,
-                                          )
-                                      ? () => _handleComplete(context, swap)
-                                      : null,
-                                  onDispute: swap.isConfirmedActive
-                                      ? () => _handleDispute(context, swap)
-                                      : null,
-                                  onCancel: (swap.isOutgoingFor(controller.myUid) ||
-                                          swap.isConfirmedActive)
-                                      ? () => _handleCancel(context, swap)
-                                      : null,
-                                ),
-                              ),
+                            ResponsiveCardGrid(
+                              children: currentItems
+                                  .map(
+                                    (swap) => SwapTransactionCard(
+                                      swap: swap,
+                                      myUid: controller.myUid,
+                                      isSubmitting:
+                                          controller.isSubmitting.value,
+                                      onTapDetails: () =>
+                                          _openDetails(context, swap),
+                                      onChat: () => _openChat(swap),
+                                      onRequestScheduleChat:
+                                          swap.isConfirmedActive &&
+                                                  (swap.isAccepted ||
+                                                      swap.isScheduled) &&
+                                                  !swap.canUserTeachInSwap(
+                                                    controller.myUid,
+                                                  )
+                                              ? () => _openScheduleChatWithDraft(
+                                                    swap,
+                                                  )
+                                              : null,
+                                      onAccept:
+                                          swap.isIncomingFor(controller.myUid)
+                                              ? () => controller.acceptRequest(
+                                                    swap,
+                                                  )
+                                              : null,
+                                      onReject:
+                                          swap.isIncomingFor(controller.myUid)
+                                              ? () => _handleReject(
+                                                    context,
+                                                    swap,
+                                                  )
+                                              : null,
+                                      onSchedule: swap.isConfirmedActive &&
+                                              (swap.isAccepted ||
+                                                  swap.isScheduled) &&
+                                              swap.canUserTeachInSwap(
+                                                controller.myUid,
+                                              )
+                                          ? () =>
+                                              _handleSchedule(context, swap)
+                                          : null,
+                                      onStart: swap.isConfirmedActive &&
+                                              (swap.isAccepted ||
+                                                  swap.isScheduled) &&
+                                              swap.canUserTeachInSwap(
+                                                controller.myUid,
+                                              )
+                                          ? () => controller.startSession(swap)
+                                          : null,
+                                      onComplete: swap.isConfirmedActive &&
+                                              !swap.hasUserMarkedCompleted(
+                                                controller.myUid,
+                                              )
+                                          ? () =>
+                                              _handleComplete(context, swap)
+                                          : null,
+                                      onDispute: swap.isConfirmedActive
+                                          ? () => _handleDispute(context, swap)
+                                          : null,
+                                      onCancel: (swap.isOutgoingFor(
+                                                controller.myUid,
+                                              ) ||
+                                              swap.isConfirmedActive)
+                                          ? () => _handleCancel(context, swap)
+                                          : null,
+                                    ),
+                                  )
+                                  .toList(),
                             ),
                         ],
                       ),
@@ -352,7 +374,12 @@ class SwapsView extends GetView<SwapsController> {
       child: SafeArea(
         bottom: false,
         child: ResponsiveCenter(
-          maxWidth: 860,
+          maxWidth: ResponsiveBreakpoints.contentMaxWidth(
+            MediaQuery.sizeOf(context).width,
+            phoneMax: 620,
+            tabletMax: 880,
+            desktopMax: 1080,
+          ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               horizontalPad,
@@ -426,38 +453,27 @@ class SwapsView extends GetView<SwapsController> {
   }
 
   Widget _buildStatsStrip() {
-    return Row(
+    return ResponsiveSummaryStrip(
       children: [
-        Expanded(
-          child: _SummaryPill(
-            label: 'Active',
-            value: '${controller.activeCount}',
-            accent: AppColors.royalPlum,
-          ),
+        _SummaryPill(
+          label: 'Active',
+          value: '${controller.activeCount}',
+          accent: AppColors.royalPlum,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _SummaryPill(
-            label: 'Pending',
-            value: '${controller.pendingCount}',
-            accent: AppColors.terracotta,
-          ),
+        _SummaryPill(
+          label: 'Pending',
+          value: '${controller.pendingCount}',
+          accent: AppColors.terracotta,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _SummaryPill(
-            label: 'Completed',
-            value: '${controller.completedCount}',
-            accent: AppColors.sageGreen,
-          ),
+        _SummaryPill(
+          label: 'Completed',
+          value: '${controller.completedCount}',
+          accent: AppColors.sageGreen,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _SummaryPill(
-            label: 'History',
-            value: '${controller.historyCount}',
-            accent: AppColors.mutedPlum,
-          ),
+        _SummaryPill(
+          label: 'History',
+          value: '${controller.historyCount}',
+          accent: AppColors.mutedPlum,
         ),
       ],
     );

@@ -337,11 +337,15 @@ Future<void> showSwapDetailsSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: ResponsiveBreakpoints.sheetConstraints(680),
     backgroundColor: AppColors.scaffoldBackground,
     builder: (sheetCtx) {
       final partnerName = swap.partnerName(myUid);
-      final sheetHeight =
-          (MediaQuery.sizeOf(sheetCtx).height * 0.85).clamp(400.0, 760.0);
+      final sheetHeight = ResponsiveBreakpoints.adaptiveSheetHeight(
+        sheetCtx,
+        ratio: 0.85,
+        maxHeight: 760,
+      );
 
       String formatDateTime(DateTime? dt) {
         if (dt == null) return 'Not set';

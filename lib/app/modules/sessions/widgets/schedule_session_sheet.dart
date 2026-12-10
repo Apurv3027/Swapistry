@@ -51,6 +51,7 @@ Future<ScheduleSessionResult?> showScheduleSessionSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: ResponsiveBreakpoints.sheetConstraints(700),
     backgroundColor: AppColors.scaffoldBackground,
     builder: (_) => _ScheduleSessionSheet(
       myUid: myUid,
@@ -238,12 +239,18 @@ class _ScheduleSessionSheetState extends State<_ScheduleSessionSheet> {
     final slots = SessionAvailabilityHelper.candidateSlots(
       availability: _availabilityLabel,
     );
-    final sheetHeight =
-        (MediaQuery.sizeOf(context).height * 0.92).clamp(460.0, 860.0);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final sheetHeight = ResponsiveBreakpoints.adaptiveSheetHeight(
+      context,
+      ratio: 0.92,
+      maxHeight: 860,
+    );
 
-    return SizedBox(
-      height: sheetHeight,
-      child: Column(
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SizedBox(
+        height: sheetHeight,
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
@@ -727,6 +734,7 @@ class _ScheduleSessionSheetState extends State<_ScheduleSessionSheet> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

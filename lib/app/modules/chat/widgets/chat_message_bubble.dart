@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -39,81 +41,88 @@ class ChatMessageBubble extends StatelessWidget {
         ? AppColors.paleLavender
         : AppColors.mutedGrey;
 
-    return Align(
-      alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.76,
-        ),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            message.isImage ? 6 : 14,
-            message.isImage ? 6 : 10,
-            message.isImage ? 6 : 14,
-            8,
-          ),
-          decoration: BoxDecoration(
-            color: bubbleColor,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
-              bottomLeft: Radius.circular(isMine ? 18 : 4),
-              bottomRight: Radius.circular(isMine ? 4 : 18),
-            ),
-            border: isMine ? null : Border.all(color: AppColors.warmBeige),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0A321B3B),
-                blurRadius: 8,
-                offset: Offset(0, 3),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final maxBubbleWidth = (available * 0.78).clamp(180.0, 520.0);
+        final imageWidth = math.min(220.0, (maxBubbleWidth - 16).clamp(120.0, 220.0));
+
+        return Align(
+          alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                message.isImage ? 6 : 14,
+                message.isImage ? 6 : 10,
+                message.isImage ? 6 : 14,
+                8,
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (message.isImage) ...[
-                GestureDetector(
-                  onTap: () => _openFullImage(context, message.imageUrl),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(13),
-                    child: Image.network(
-                      message.imageUrl,
-                      width: 220,
-                      height: 180,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, progress) {
-                        if (progress == null) return child;
-                        return Container(
-                          width: 220,
+              decoration: BoxDecoration(
+                color: bubbleColor,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(18),
+                  topRight: const Radius.circular(18),
+                  bottomLeft: Radius.circular(isMine ? 18 : 4),
+                  bottomRight: Radius.circular(isMine ? 4 : 18),
+                ),
+                border: isMine ? null : Border.all(color: AppColors.warmBeige),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A321B3B),
+                    blurRadius: 8,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (message.isImage) ...[
+                    GestureDetector(
+                      onTap: () => _openFullImage(context, message.imageUrl),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Image.network(
+                          message.imageUrl,
+                          width: imageWidth,
                           height: 180,
-                          color: AppColors.paleLavender.withValues(alpha: 0.4),
-                          child: const Center(
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.royalPlum,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return Container(
+                              width: imageWidth,
+                              height: 180,
+                              color:
+                                  AppColors.paleLavender.withValues(alpha: 0.4),
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.royalPlum,
+                                ),
+                              ),
+                            );
+                          },
+                          errorBuilder: (_, _, _) => Container(
+                            width: imageWidth,
+                            height: 140,
+                            color: AppColors.softIvory,
+                            child: const Center(
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color: AppColors.mutedGrey,
+                                size: 32,
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                      errorBuilder: (_, _, _) => Container(
-                        width: 220,
-                        height: 140,
-                        color: AppColors.softIvory,
-                        child: const Center(
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            color: AppColors.mutedGrey,
-                            size: 32,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                if (message.text.isNotEmpty) const SizedBox(height: 8),
-              ],
+                    if (message.text.isNotEmpty) const SizedBox(height: 8),
+                  ],
               if (message.text.isNotEmpty)
                 Padding(
                   padding: EdgeInsets.symmetric(
@@ -163,6 +172,8 @@ class ChatMessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+      },
     );
   }
 

@@ -2579,4 +2579,152 @@ void main() {
     expect(loadedRoomController.textController.text, scheduleDraft);
     expect(find.text(scheduleDraft), findsOneWidget);
   });
+
+  testWidgets(
+      'Responsive helpers and views render cleanly across compact, landscape, and tablet sizes',
+      (WidgetTester tester) async {
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    tester.view.devicePixelRatio = 1.0;
+
+    final now = DateTime.now();
+    final sampleSwap = SwapModel(
+      id: 'resp_swap_1',
+      requesterUid: 'teacher1',
+      recipientUid: 'learner1',
+      participants: const ['teacher1', 'learner1'],
+      requesterName: 'Apurv',
+      recipientName: 'Sophia',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX',
+      matchScore: 94.0,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.scheduled,
+      scheduledAt: now.add(const Duration(days: 1)),
+    );
+
+    final swapsController = SwapsController(autoLoad: false)
+      ..currentUser.value = UserModel(
+        uid: 'teacher1',
+        fullName: 'Apurv',
+        email: 'apurv@test.com',
+        authProvider: 'email',
+        roles: const ['teacher', 'learner'],
+        activeRole: 'both',
+      )
+      ..allSwaps.assignAll([sampleSwap]);
+    Get.delete<SwapsController>(force: true);
+    Get.put<SwapsController>(swapsController);
+
+    final sessionsController = SessionsController(autoLoad: false)
+      ..currentUser.value = swapsController.currentUser.value
+      ..userSwaps.assignAll([sampleSwap])
+      ..allSessions.assignAll([
+        SessionModel(
+          id: 'resp_sess_1',
+          swapId: 'resp_swap_1',
+          participants: const ['teacher1', 'learner1'],
+          teacherUid: 'teacher1',
+          teacherName: 'Apurv',
+          learnerUid: 'learner1',
+          learnerName: 'Sophia',
+          skillName: 'Flutter',
+          durationMinutes: 60,
+          startTime: now.add(const Duration(days: 1)),
+          endTime: now.add(const Duration(days: 1, hours: 1)),
+          mode: SessionMeetingMode.online,
+          meetingLink: 'https://meet.google.com/abc-defg-hij',
+        ),
+      ]);
+    Get.delete<SessionsController>(force: true);
+    Get.put<SessionsController>(sessionsController);
+
+    final sizes = <Size>[
+      const Size(320, 568), // compact portrait phone
+      const Size(780, 360), // landscape phone
+      const Size(1080, 800), // wide tablet / desktop
+    ];
+
+    for (final size in sizes) {
+      tester.view.physicalSize = size;
+
+      // 1. AuthScaffold + ResponsiveSummaryStrip + ResponsiveCardGrid
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: const TextScaler.linear(1.25),
+            ),
+            child: Builder(
+              builder: (context) {
+                final sheetH = ResponsiveBreakpoints.adaptiveSheetHeight(
+                  context,
+                  ratio: 0.9,
+                  maxHeight: 800,
+                );
+                expect(sheetH, lessThanOrEqualTo(size.height));
+                return AuthScaffold(
+                  headerSubtitle: 'Welcome',
+                  headerTitle: 'Log in',
+                  cardSubtitle: 'Responsive Check',
+                  child: Column(
+                    children: [
+                      ResponsiveSummaryStrip(
+                        children: List.generate(
+                          4,
+                          (i) => Container(
+                            padding: const EdgeInsets.all(8),
+                            color: AppColors.softIvory,
+                            child: Text('Stat $i'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ResponsiveCardGrid(
+                        children: List.generate(
+                          2,
+                          (i) => Container(
+                            padding: const EdgeInsets.all(12),
+                            color: AppColors.paleLavender,
+                            child: Text('Card $i'),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // 2. SwapsView across compact, landscape, and wide screens
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: const SwapsView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // 3. SessionsView across compact, landscape (side-by-side calendar on wide), and wide screens
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: const SessionsView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
