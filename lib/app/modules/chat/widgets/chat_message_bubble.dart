@@ -258,7 +258,9 @@ class ChatMessageBubble extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isMine ? 'You Offer' : 'They Offer',
+                        offerSkill.isEmpty
+                            ? (isMine ? 'Your Role' : 'Their Role')
+                            : (isMine ? 'You Offer' : 'They Offer'),
                         style: const TextStyle(
                           color: AppColors.mutedGrey,
                           fontSize: 10.5,
@@ -267,7 +269,7 @@ class ChatMessageBubble extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        offerSkill.isNotEmpty ? offerSkill : 'Skill Share',
+                        offerSkill.isNotEmpty ? offerSkill : 'Learner Only',
                         style: const TextStyle(
                           color: AppColors.darkPlum,
                           fontSize: 13,
@@ -290,7 +292,9 @@ class ChatMessageBubble extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        isMine ? 'You Want' : 'They Want',
+                        requestSkill.isEmpty
+                            ? (isMine ? 'Their Role' : 'Your Role')
+                            : (isMine ? 'You Want' : 'They Want'),
                         style: const TextStyle(
                           color: AppColors.mutedGrey,
                           fontSize: 10.5,
@@ -299,7 +303,9 @@ class ChatMessageBubble extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        requestSkill.isNotEmpty ? requestSkill : 'Skill Share',
+                        requestSkill.isNotEmpty
+                            ? requestSkill
+                            : 'Learner Only',
                         textAlign: TextAlign.end,
                         style: const TextStyle(
                           color: AppColors.darkPlum,

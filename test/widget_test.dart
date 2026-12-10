@@ -16,6 +16,7 @@ import 'package:swapistry/app/modules/auth/widgets/auth_scaffold.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_text_field.dart';
 import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
 import 'package:swapistry/app/data/models/chat_model.dart';
+import 'package:swapistry/app/data/models/session_model.dart';
 import 'package:swapistry/app/data/models/swap_model.dart';
 import 'package:swapistry/app/modules/chat/controllers/chat_list_controller.dart';
 import 'package:swapistry/app/modules/chat/controllers/chat_room_controller.dart';
@@ -31,6 +32,9 @@ import 'package:swapistry/app/modules/matches/models/smart_match_model.dart';
 import 'package:swapistry/app/modules/matches/views/matches_view.dart';
 import 'package:swapistry/app/modules/matches/widgets/swap_request_dialog.dart';
 import 'package:swapistry/app/modules/intro/views/intro_view.dart';
+import 'package:swapistry/app/modules/sessions/controllers/sessions_controller.dart';
+import 'package:swapistry/app/modules/sessions/views/sessions_view.dart';
+import 'package:swapistry/app/modules/sessions/widgets/schedule_session_sheet.dart';
 import 'package:swapistry/app/modules/skills/controllers/skills_controller.dart';
 import 'package:swapistry/app/modules/skills/views/skills_management_view.dart';
 import 'package:swapistry/app/modules/skills/widgets/skill_detail_card.dart';
@@ -1971,5 +1975,608 @@ void main() {
     expect(captured!.skillYouWant, 'UI/UX Design');
     expect(captured!.sessionDuration, '2 hours');
     expect(captured!.exchangeType, SwapExchangeTypes.direct);
+  });
+
+  test('SessionModel, availability, Google Meet URL, and conflict detection work', () {
+    final start = DateTime(2026, 11, 30, 17, 0);
+    final end = DateTime(2026, 11, 30, 18, 0);
+    final session = SessionModel(
+      id: 'sess-1',
+      swapId: 'swap-1',
+      participants: const ['apurv', 'sophia'],
+      teacherUid: 'apurv',
+      teacherName: 'Apurv',
+      learnerUid: 'sophia',
+      learnerName: 'Sophia',
+      skillName: 'Flutter',
+      durationMinutes: 60,
+      startTime: start,
+      endTime: end,
+      mode: SessionMeetingMode.online,
+      meetingLink: 'https://meet.google.com/abc-defg-hij',
+      reminderMinutesBefore: 30,
+      status: SessionStatus.scheduled,
+    );
+
+    expect(session.formattedDate, '30 November 2026');
+    expect(session.formattedTimeRange, '5:00 PM – 6:00 PM');
+    expect(session.statusLabel, 'Scheduled');
+    expect(session.durationLabel, '1 hour');
+    expect(session.reminderLabel, '30 mins before');
+
+    expect(
+      GoogleMeetHelper.isGoogleMeetUrl('https://meet.google.com/abc-defg-hij'),
+      isTrue,
+    );
+    expect(
+      GoogleMeetHelper.normalizeMeetingUrl('meet.google.com/abc-defg-hij'),
+      'https://meet.google.com/abc-defg-hij',
+    );
+    expect(GoogleMeetHelper.isValidMeetingUrl('not a url'), isFalse);
+
+    // 30 Nov 2026 is a Monday -> Weekdays available, Weekends unavailable
+    expect(
+      SessionAvailabilityHelper.isDateAvailable(
+        DateTime(2026, 11, 30),
+        availability: 'Weekdays',
+        now: DateTime(2026, 11, 29),
+      ),
+      isTrue,
+    );
+    expect(
+      SessionAvailabilityHelper.isDateAvailable(
+        DateTime(2026, 11, 30),
+        availability: 'Weekends',
+        now: DateTime(2026, 11, 29),
+      ),
+      isFalse,
+    );
+
+    // Overlap check: 17:30-18:30 overlaps 17:00-18:00; 18:00-19:00 does not
+    expect(
+      SessionAvailabilityHelper.hasConflict(
+        startTime: DateTime(2026, 11, 30, 17, 30),
+        endTime: DateTime(2026, 11, 30, 18, 30),
+        existingSessions: [session],
+      ),
+      isTrue,
+    );
+    expect(
+      SessionAvailabilityHelper.hasConflict(
+        startTime: DateTime(2026, 11, 30, 18, 0),
+        endTime: DateTime(2026, 11, 30, 19, 0),
+        existingSessions: [session],
+      ),
+      isFalse,
+    );
+  });
+
+  test('AppPages registers sessions scheduling route', () {
+    expect(
+      AppPages.routes.any((page) => page.name == AppRoutes.sessions),
+      isTrue,
+    );
+  });
+
+  testWidgets('SessionsView renders calendar, scheduled session, Google Meet link, and tabs',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 680));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final apurv = UserModel(
+      uid: 'apurv',
+      fullName: 'Apurv',
+      email: 'apurv@example.com',
+      authProvider: 'email',
+    );
+
+    final scheduled = SessionModel(
+      id: 'sess-ui-1',
+      swapId: 'swap-ui-1',
+      participants: const ['apurv', 'sophia'],
+      teacherUid: 'apurv',
+      teacherName: 'Apurv',
+      learnerUid: 'sophia',
+      learnerName: 'Sophia',
+      skillName: 'Flutter',
+      durationMinutes: 60,
+      startTime: DateTime(2026, 12, 30, 17, 0),
+      endTime: DateTime(2026, 12, 30, 18, 0),
+      mode: SessionMeetingMode.online,
+      meetingLink: 'https://meet.google.com/abc-defg-hij',
+      reminderMinutesBefore: 30,
+      status: SessionStatus.scheduled,
+    );
+
+    final completed = SessionModel(
+      id: 'sess-ui-2',
+      swapId: 'swap-ui-2',
+      participants: const ['sophia', 'apurv'],
+      teacherUid: 'sophia',
+      teacherName: 'Sophia',
+      learnerUid: 'apurv',
+      learnerName: 'Apurv',
+      skillName: 'UI/UX Design',
+      durationMinutes: 60,
+      startTime: DateTime(2026, 11, 20, 15, 0),
+      endTime: DateTime(2026, 11, 20, 16, 0),
+      mode: SessionMeetingMode.offline,
+      locationNote: 'City Library Study Room 2',
+      status: SessionStatus.completed,
+    );
+
+    final controller = SessionsController(autoLoad: false);
+    controller.currentUser.value = apurv;
+    controller.selectDate(DateTime(2026, 12, 30));
+    controller.allSessions.assignAll([scheduled, completed]);
+    Get.put<SessionsController>(controller);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const SessionsView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Session Scheduling'), findsOneWidget);
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Flutter'), findsWidgets);
+    expect(find.text('30 December 2026'), findsOneWidget);
+    expect(find.text('5:00 PM – 6:00 PM'), findsOneWidget);
+    expect(find.text('Join Google Meet'), findsOneWidget);
+
+    await tester.tap(find.text('History (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('UI/UX Design'), findsWidgets);
+    expect(find.text('City Library Study Room 2'), findsOneWidget);
+  });
+
+  testWidgets('ScheduleSessionSheet captures date, slot, duration, mode, Meet link, and reminder',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const swap = SwapModel(
+      id: 'swap-sched-1',
+      requesterUid: 'apurv',
+      recipientUid: 'sophia',
+      participants: ['apurv', 'sophia'],
+      requesterName: 'Apurv',
+      recipientName: 'Sophia',
+      requesterOffersSkill: 'Flutter',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 94,
+      sessionDuration: '1 hour',
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.accepted,
+    );
+
+    ScheduleSessionResult? captured;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  captured = await showScheduleSessionSheet(
+                    context,
+                    myUid: 'apurv',
+                    availableSwaps: const [swap],
+                    existingSessions: const [],
+                    initialSwap: swap,
+                  );
+                },
+                child: const Text('Schedule Now'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Schedule Now'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Schedule Swap Session'), findsOneWidget);
+    expect(find.text('Session Summary'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'https://meet.google.com/xyz-abcd-efg',
+    );
+    await tester.pumpAndSettle();
+
+    final confirmBtn = find.text('Confirm Session Schedule');
+    await tester.ensureVisible(confirmBtn);
+    await tester.tap(confirmBtn);
+    await tester.pumpAndSettle();
+
+    expect(captured, isNotNull);
+    expect(captured!.teacherUid, 'apurv');
+    expect(captured!.learnerUid, 'sophia');
+    expect(captured!.skillName, 'Flutter');
+    expect(captured!.mode, SessionMeetingMode.online);
+    expect(captured!.meetingLink, 'https://meet.google.com/xyz-abcd-efg');
+    expect(captured!.reminderMinutesBefore, 30);
+  });
+
+  test('SmartMatchingEngine matches Teacher<->Teacher peers and SwapModel tracks mentorship roles', () {
+    final teacherA = UserModel(
+      uid: 'ta',
+      fullName: 'Apurv',
+      email: 'a@example.com',
+      authProvider: 'email',
+      roles: const [UserRoles.teacher],
+      activeRole: UserRoles.teacher,
+      teachingSkills: [
+        const SkillModel(
+          id: 't1',
+          name: 'Flutter',
+          category: 'Programming',
+          experience: 'Advanced',
+        ).toMap(),
+      ],
+    );
+    final teacherB = UserModel(
+      uid: 'tb',
+      fullName: 'Sophia',
+      email: 'b@example.com',
+      authProvider: 'email',
+      roles: const [UserRoles.teacher],
+      activeRole: UserRoles.teacher,
+      teachingSkills: [
+        const SkillModel(
+          id: 't2',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Advanced',
+        ).toMap(),
+      ],
+    );
+
+    final matches = SmartMatchingEngine.recommend(
+      currentUser: teacherA,
+      candidates: [teacherB],
+    );
+    expect(matches.length, 1);
+    expect(matches.first.matchTierLabel, 'Peer Teacher Exchange');
+    expect(matches.first.primaryPair?.youTeach.name, 'Flutter');
+    expect(matches.first.primaryPair?.youLearn.name, 'UI/UX Design');
+
+    const oneWayMentorship = SwapModel(
+      id: 'swap-mentorship',
+      requesterUid: 'learner1',
+      recipientUid: 'teacher1',
+      participants: ['learner1', 'teacher1'],
+      requesterName: 'Liam',
+      recipientName: 'Apurv',
+      requesterOffersSkill: '',
+      recipientOffersSkill: 'Flutter',
+      matchScore: 70,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.accepted,
+    );
+    expect(oneWayMentorship.isOneWayMentorship, isTrue);
+    expect(oneWayMentorship.isTwoWaySwap, isFalse);
+    expect(oneWayMentorship.canUserTeachInSwap('learner1'), isFalse);
+    expect(oneWayMentorship.canUserLearnInSwap('learner1'), isTrue);
+    expect(oneWayMentorship.canUserTeachInSwap('teacher1'), isTrue);
+    expect(oneWayMentorship.canUserLearnInSwap('teacher1'), isFalse);
+    expect(oneWayMentorship.displayTeachLabel('learner1'), 'Learner Only');
+  });
+
+  testWidgets('SwapRequestDialog and ScheduleSessionSheet work for Learner <-> Both role pair',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final learnerOnly = UserModel(
+      uid: 'learner1',
+      fullName: 'Liam',
+      email: 'liam@example.com',
+      authProvider: 'email',
+      roles: const [UserRoles.learner],
+      activeRole: UserRoles.learner,
+      learningSkills: [
+        const SkillModel(
+          id: 'l1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+    final dualPartner = UserModel(
+      uid: 'dual1',
+      fullName: 'Sophia',
+      email: 'sophia@example.com',
+      authProvider: 'email',
+      roles: const [UserRoles.teacher, UserRoles.learner],
+      activeRole: UserRoles.both,
+      teachingSkills: [
+        const SkillModel(
+          id: 't1',
+          name: 'UI/UX Design',
+          category: 'Design',
+          experience: 'Advanced',
+        ).toMap(),
+      ],
+      learningSkills: [
+        const SkillModel(
+          id: 'l2',
+          name: 'Python',
+          category: 'Programming',
+          experience: 'Beginner',
+        ).toMap(),
+      ],
+    );
+    final match = SmartMatchingEngine.evaluatePair(
+      currentUser: learnerOnly,
+      partner: dualPartner,
+    );
+
+    SwapRequestDraft? draft;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  draft = await showSwapRequestDialog(
+                    context,
+                    currentUser: learnerOnly,
+                    match: match,
+                  );
+                },
+                child: const Text('Request Mentorship'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Request Mentorship'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Learner Only'), findsOneWidget);
+    expect(find.text('UI/UX Design'), findsWidgets);
+
+    await tester.tap(find.text('Send Request'));
+    await tester.pumpAndSettle();
+
+    expect(draft, isNotNull);
+    expect(draft!.skillYouOffer, '');
+    expect(draft!.skillYouWant, 'UI/UX Design');
+
+    // Teacher Sophia schedules the session and sets the Google Meet link
+    final swap = SwapModel(
+      id: 'swap-l-b',
+      requesterUid: 'learner1',
+      recipientUid: 'dual1',
+      participants: const ['learner1', 'dual1'],
+      requesterName: 'Liam',
+      recipientName: 'Sophia',
+      requesterOffersSkill: draft!.skillYouOffer,
+      recipientOffersSkill: draft!.skillYouWant,
+      matchScore: 80,
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.accepted,
+    );
+
+    // Learner Liam has no schedulable swaps (only teacher can schedule)
+    final learnerSessionsController = SessionsController(autoLoad: false);
+    learnerSessionsController.currentUser.value = learnerOnly;
+    learnerSessionsController.userSwaps.assignAll([swap]);
+    expect(learnerSessionsController.schedulableSwaps, isEmpty);
+
+    // Teacher Sophia can schedule the accepted swap
+    final teacherSessionsController = SessionsController(autoLoad: false);
+    teacherSessionsController.currentUser.value = dualPartner;
+    teacherSessionsController.userSwaps.assignAll([swap]);
+    expect(teacherSessionsController.schedulableSwaps.length, 1);
+
+    ScheduleSessionResult? sessionDraft;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  sessionDraft = await showScheduleSessionSheet(
+                    context,
+                    myUid: 'dual1',
+                    availableSwaps: [swap],
+                    existingSessions: const [],
+                    initialSwap: swap,
+                  );
+                },
+                child: const Text('Schedule As Teacher'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Schedule As Teacher'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Teacher: Sophia · Learner: Liam · Skill: UI/UX Design'),
+      findsOneWidget,
+    );
+
+    final confirmBtn = find.text('Confirm Session Schedule');
+    await tester.ensureVisible(confirmBtn);
+    await tester.tap(confirmBtn);
+    await tester.pumpAndSettle();
+
+    expect(sessionDraft, isNotNull);
+    expect(sessionDraft!.teacherUid, 'dual1');
+    expect(sessionDraft!.learnerUid, 'learner1');
+    expect(sessionDraft!.skillName, 'UI/UX Design');
+
+    // Verify Learner sees Message Teacher to Reschedule (no Reschedule / Start Session)
+    final bookedSession = SessionModel(
+      id: 'sess-role-1',
+      swapId: 'swap-l-b',
+      participants: const ['dual1', 'learner1'],
+      teacherUid: 'dual1',
+      teacherName: 'Sophia',
+      learnerUid: 'learner1',
+      learnerName: 'Liam',
+      skillName: 'UI/UX Design',
+      durationMinutes: 60,
+      startTime: DateTime(2026, 12, 30, 17, 0),
+      endTime: DateTime(2026, 12, 30, 18, 0),
+      mode: SessionMeetingMode.online,
+      meetingLink: 'https://meet.google.com/abc-defg-hij',
+      status: SessionStatus.scheduled,
+    );
+    learnerSessionsController.selectDate(DateTime(2026, 12, 30));
+    learnerSessionsController.allSessions.assignAll([bookedSession]);
+    Get.delete<SessionsController>(force: true);
+    Get.put<SessionsController>(learnerSessionsController);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const SessionsView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final msgTeacherFinder = find.text('Message Teacher to Reschedule');
+    await tester.ensureVisible(msgTeacherFinder);
+    expect(msgTeacherFinder, findsOneWidget);
+    expect(find.text('Reschedule'), findsNothing);
+    expect(find.text('Start Session'), findsNothing);
+  });
+
+  testWidgets('SwapsView shows Message Teacher draft flows and ChatRoomController prefills input box',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final learnerOnly = UserModel(
+      uid: 'learner1',
+      fullName: 'Liam',
+      email: 'liam@example.com',
+      authProvider: 'email',
+      roles: const [UserRoles.learner],
+      activeRole: UserRoles.learner,
+    );
+
+    const acceptedMentorship = SwapModel(
+      id: 'swap-sched-msg-1',
+      requesterUid: 'learner1',
+      recipientUid: 'dual1',
+      participants: ['learner1', 'dual1'],
+      requesterName: 'Liam',
+      recipientName: 'Sophia',
+      requesterOffersSkill: '',
+      recipientOffersSkill: 'UI/UX Design',
+      matchScore: 88,
+      sessionDuration: '2 hours',
+      sessionMode: 'Online',
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.accepted,
+    );
+
+    final scheduledMentorship = SwapModel(
+      id: 'swap-sched-msg-2',
+      requesterUid: 'learner1',
+      recipientUid: 'dual2',
+      participants: const ['learner1', 'dual2'],
+      requesterName: 'Liam',
+      recipientName: 'Apurv',
+      requesterOffersSkill: '',
+      recipientOffersSkill: 'Flutter',
+      matchScore: 95,
+      sessionDuration: '1 hour',
+      sessionMode: 'Online',
+      requesterAccepted: true,
+      recipientAccepted: true,
+      status: SwapStatus.scheduled,
+      scheduledAt: DateTime(2026, 12, 30, 17, 0),
+    );
+
+    final scheduleDraft = acceptedMentorship.scheduleRequestDraftMessage('learner1');
+    expect(scheduleDraft, contains('Sophia'));
+    expect(scheduleDraft, contains('UI/UX Design'));
+    expect(scheduleDraft, contains('schedule'));
+
+    final rescheduleDraft =
+        scheduledMentorship.scheduleRequestDraftMessage('learner1');
+    expect(rescheduleDraft, contains('Apurv'));
+    expect(rescheduleDraft, contains('Flutter'));
+    expect(rescheduleDraft, contains('reschedule'));
+    expect(rescheduleDraft, contains('30/12/2026'));
+
+    final swapsController = SwapsController(autoLoad: false);
+    swapsController.currentUser.value = learnerOnly;
+    swapsController.allSwaps.assignAll([acceptedMentorship, scheduledMentorship]);
+    Get.delete<SwapsController>(force: true);
+    Get.put<SwapsController>(swapsController);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const SwapsView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Message Teacher to Schedule'), findsOneWidget);
+    expect(find.text('Message Teacher to Reschedule'), findsOneWidget);
+    expect(find.text('Schedule'), findsNothing);
+    expect(find.text('Start Session'), findsNothing);
+
+    // Verify ChatRoomView pre-fills text input box with the passed initialDraft
+    Get.delete<ChatRoomController>(force: true);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () {
+                Get.to<void>(
+                  () => const ChatRoomView(),
+                  binding: BindingsBuilder(() {
+                    Get.put<ChatRoomController>(
+                      ChatRoomController(autoLoad: false),
+                    );
+                  }),
+                  arguments: {'initialDraft': scheduleDraft},
+                );
+              },
+              child: const Text('Open Draft Chat'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Draft Chat'));
+    await tester.pumpAndSettle();
+
+    final loadedRoomController = Get.find<ChatRoomController>();
+    expect(loadedRoomController.textController.text, scheduleDraft);
+    expect(find.text(scheduleDraft), findsOneWidget);
   });
 }

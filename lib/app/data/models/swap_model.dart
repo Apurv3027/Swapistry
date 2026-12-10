@@ -275,6 +275,15 @@ class SwapModel {
       normalizedStatus == SwapStatus.cancelled ||
       normalizedStatus == SwapStatus.disputed;
 
+  bool get isOneWayMentorship =>
+      requesterOffersSkill.trim().isEmpty != recipientOffersSkill.trim().isEmpty;
+  bool get isTwoWaySwap =>
+      requesterOffersSkill.trim().isNotEmpty &&
+      recipientOffersSkill.trim().isNotEmpty;
+
+  bool canUserTeachInSwap(String uid) => skillYouTeach(uid).trim().isNotEmpty;
+  bool canUserLearnInSwap(String uid) => skillYouLearn(uid).trim().isNotEmpty;
+
   bool isIncomingFor(String uid) => isPending && recipientUid == uid;
   bool isOutgoingFor(String uid) => isPending && requesterUid == uid;
 
@@ -304,6 +313,51 @@ class SwapModel {
 
   String skillYouLearn(String myUid) =>
       myUid == requesterUid ? recipientOffersSkill : requesterOffersSkill;
+
+  String displayTeachLabel(String myUid) {
+    final skill = skillYouTeach(myUid).trim();
+    return skill.isNotEmpty ? skill : 'Learner Only';
+  }
+
+  String displayLearnLabel(String myUid) {
+    final skill = skillYouLearn(myUid).trim();
+    return skill.isNotEmpty ? skill : 'Teacher Only';
+  }
+
+  String exchangeHeadline(String myUid) {
+    final teach = skillYouTeach(myUid).trim();
+    final learn = skillYouLearn(myUid).trim();
+    if (teach.isNotEmpty && learn.isNotEmpty) {
+      return 'You teach $teach · Learn $learn';
+    }
+    if (teach.isNotEmpty) {
+      return 'You teach $teach (Mentorship)';
+    }
+    if (learn.isNotEmpty) {
+      return '${partnerName(myUid)} teaches $learn';
+    }
+    return 'Skill Session';
+  }
+
+  String scheduleRequestDraftMessage(String myUid) {
+    final partner = partnerName(myUid).trim();
+    final greetingName = partner.isNotEmpty ? partner : 'there';
+    final skill = skillYouLearn(myUid).trim().isNotEmpty
+        ? skillYouLearn(myUid).trim()
+        : (skillYouTeach(myUid).trim().isNotEmpty
+            ? skillYouTeach(myUid).trim()
+            : 'skill swap');
+
+    if (isScheduled) {
+      final dt = scheduledAt;
+      final dateInfo = dt != null
+          ? ' (currently ${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} at ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')})'
+          : '';
+      return 'Hi $greetingName, could we please reschedule our $skill session$dateInfo? Let me know what time works best for you.';
+    }
+
+    return 'Hi $greetingName, our $skill swap ($sessionDuration, $sessionMode) is accepted! Could you please schedule a session time and share the meeting details?';
+  }
 
   Map<String, dynamic> toCreateMap() {
     final trimmedDuration = sessionDuration.trim();

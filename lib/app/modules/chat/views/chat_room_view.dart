@@ -367,7 +367,7 @@ class ChatRoomView extends GetView<ChatRoomController> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${openSwap.statusLabel}: You teach ${openSwap.skillYouTeach(myUid)} · Learn ${openSwap.skillYouLearn(myUid)}',
+                '${openSwap.statusLabel}: ${openSwap.exchangeHeadline(myUid)}',
                 style: const TextStyle(
                   color: AppColors.darkPlum,
                   fontSize: 12.5,
@@ -376,6 +376,18 @@ class ChatRoomView extends GetView<ChatRoomController> {
               ),
             ),
             const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Session Calendar',
+              onPressed: () => Get.toNamed(AppRoutes.sessions),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(
+                Icons.calendar_month_rounded,
+                size: 19,
+                color: AppColors.royalPlum,
+              ),
+            ),
+            const SizedBox(width: 4),
             OutlinedButton(
               onPressed: () => Get.toNamed(AppRoutes.swaps),
               style: OutlinedButton.styleFrom(
@@ -404,7 +416,7 @@ class ChatRoomView extends GetView<ChatRoomController> {
           alignment: WrapAlignment.spaceBetween,
           children: [
             Text(
-              'Incoming swap: ${openSwap.requesterOffersSkill} <-> ${openSwap.recipientOffersSkill}',
+              'Incoming: ${openSwap.exchangeHeadline(myUid)}',
               style: const TextStyle(
                 color: AppColors.darkPlum,
                 fontSize: 12.5,
@@ -460,7 +472,7 @@ class ChatRoomView extends GetView<ChatRoomController> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Swap request sent (${openSwap.requesterOffersSkill} <-> ${openSwap.recipientOffersSkill}) · Waiting acceptance',
+                'Sent: ${openSwap.exchangeHeadline(myUid)} · Waiting acceptance',
                 style: const TextStyle(
                   color: AppColors.darkPlum,
                   fontSize: 12,

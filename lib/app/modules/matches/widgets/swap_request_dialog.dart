@@ -5,6 +5,12 @@ import '../../../data/models/swap_model.dart';
 import '../../../data/models/user_model.dart';
 import '../models/smart_match_model.dart';
 
+enum _SwapRequestMode {
+  twoWay,
+  learnFromPartner,
+  teachPartner,
+}
+
 class SwapRequestDraft {
   const SwapRequestDraft({
     required this.skillYouOffer,
@@ -56,10 +62,15 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
 
   late final List<String> _myTeachOptions;
   late final List<String> _partnerTeachOptions;
+  late final bool _canTwoWay;
+  late final bool _canLearnFromPartner;
+  late final bool _canTeachPartner;
+
+  late _SwapRequestMode _mode;
   late String _selectedOffer;
   late String _selectedWant;
   String _selectedDuration = '2 hours';
-  String _selectedExchangeType = SwapExchangeTypes.direct;
+  late String _selectedExchangeType;
   String _selectedSessionMode = SwapSessionModes.online;
 
   @override
@@ -86,6 +97,59 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
         !_partnerTeachOptions.contains(_selectedWant)) {
       _partnerTeachOptions.insert(0, _selectedWant);
     }
+
+    final me = widget.currentUser;
+    final partner = widget.match.partner;
+
+    _canTwoWay = me.isTeacher &&
+        partner.isTeacher &&
+        _myTeachOptions.isNotEmpty &&
+        _partnerTeachOptions.isNotEmpty;
+    _canLearnFromPartner =
+        partner.isTeacher && _partnerTeachOptions.isNotEmpty;
+    _canTeachPartner = me.isTeacher && _myTeachOptions.isNotEmpty;
+
+    _mode = _pickDefaultMode(me, partner);
+    _selectedExchangeType = _mode == _SwapRequestMode.twoWay
+        ? SwapExchangeTypes.direct
+        : SwapExchangeTypes.mentoring;
+  }
+
+  _SwapRequestMode _pickDefaultMode(UserModel me, UserModel partner) {
+    // Pure Learner requesting a Teacher or Dual-role partner
+    if (!me.isTeacher && _canLearnFromPartner) {
+      return _SwapRequestMode.learnFromPartner;
+    }
+    // Pure Teacher offering to a pure Learner partner
+    if (me.isTeacher && !partner.isTeacher && _canTeachPartner) {
+      return _SwapRequestMode.teachPartner;
+    }
+    // Dual-role user learning from a Teacher-only partner when partner has no learning match
+    if (me.isDualRole &&
+        partner.isTeacher &&
+        !partner.isLearner &&
+        widget.match.youTeachTheyWant.isEmpty &&
+        _canLearnFromPartner) {
+      return _SwapRequestMode.learnFromPartner;
+    }
+    // Teacher-only offering mentorship to a Dual-role partner when Teacher doesn't learn back
+    if (me.isTeacher &&
+        !me.isLearner &&
+        partner.isDualRole &&
+        widget.match.theyTeachYouWant.isEmpty &&
+        _canTeachPartner) {
+      return _SwapRequestMode.teachPartner;
+    }
+    if (_canTwoWay) {
+      return _SwapRequestMode.twoWay;
+    }
+    if (_canLearnFromPartner) {
+      return _SwapRequestMode.learnFromPartner;
+    }
+    if (_canTeachPartner) {
+      return _SwapRequestMode.teachPartner;
+    }
+    return _SwapRequestMode.twoWay;
   }
 
   List<String> _uniqueNames(List<String> raw) {
@@ -106,11 +170,37 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
     super.dispose();
   }
 
+  List<_SwapRequestMode> get _availableModes => [
+        if (_canTwoWay) _SwapRequestMode.twoWay,
+        if (_canLearnFromPartner) _SwapRequestMode.learnFromPartner,
+        if (_canTeachPartner) _SwapRequestMode.teachPartner,
+      ];
+
+  bool get _hasAnyValidMode => _availableModes.isNotEmpty;
+
+  String _modeLabel(_SwapRequestMode mode) {
+    switch (mode) {
+      case _SwapRequestMode.twoWay:
+        return '2-Way Swap';
+      case _SwapRequestMode.learnFromPartner:
+        return 'Learn Only';
+      case _SwapRequestMode.teachPartner:
+        return 'Teach Only';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final partnerName = widget.match.partner.fullName.isNotEmpty
         ? widget.match.partner.fullName
         : 'this partner';
+
+    final offerValue = _mode == _SwapRequestMode.learnFromPartner
+        ? ''
+        : _selectedOffer;
+    final wantValue = _mode == _SwapRequestMode.teachPartner
+        ? ''
+        : _selectedWant;
 
     return AlertDialog(
       title: Text('Skill Exchange Request\nwith $partnerName'),
@@ -121,6 +211,40 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_availableModes.length > 1) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _availableModes.map((m) {
+                    final selected = _mode == m;
+                    return ChoiceChip(
+                      label: Text(_modeLabel(m)),
+                      selected: selected,
+                      selectedColor: AppColors.paleLavender,
+                      labelStyle: TextStyle(
+                        color:
+                            selected ? AppColors.darkPlum : AppColors.mutedGrey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      side: BorderSide(
+                        color: selected
+                            ? AppColors.royalPlum
+                            : AppColors.warmBeige,
+                      ),
+                      onSelected: (_) {
+                        setState(() {
+                          _mode = m;
+                          _selectedExchangeType = m == _SwapRequestMode.twoWay
+                              ? SwapExchangeTypes.direct
+                              : SwapExchangeTypes.mentoring;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+              ],
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -137,9 +261,11 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'YOU OFFER',
-                                style: TextStyle(
+                              Text(
+                                _mode == _SwapRequestMode.learnFromPartner
+                                    ? 'YOUR ROLE'
+                                    : 'YOU OFFER',
+                                style: const TextStyle(
                                   color: AppColors.mutedGrey,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -148,9 +274,9 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                _selectedOffer.isNotEmpty
-                                    ? _selectedOffer
-                                    : 'Select skill',
+                                offerValue.isNotEmpty
+                                    ? offerValue
+                                    : 'Learner Only',
                                 style: const TextStyle(
                                   color: AppColors.darkPlum,
                                   fontSize: 13,
@@ -172,9 +298,11 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              const Text(
-                                'YOU WANT',
-                                style: TextStyle(
+                              Text(
+                                _mode == _SwapRequestMode.teachPartner
+                                    ? 'PARTNER ROLE'
+                                    : 'YOU WANT',
+                                style: const TextStyle(
                                   color: AppColors.mutedGrey,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -183,9 +311,9 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                _selectedWant.isNotEmpty
-                                    ? _selectedWant
-                                    : 'Select skill',
+                                wantValue.isNotEmpty
+                                    ? wantValue
+                                    : 'Learner Only',
                                 textAlign: TextAlign.end,
                                 style: const TextStyle(
                                   color: AppColors.darkPlum,
@@ -242,48 +370,50 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
                 ),
               ),
               const SizedBox(height: 14),
-              if (_myTeachOptions.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedOffer,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'YOU OFFER *',
-                    prefixIcon: Icon(Icons.school_outlined),
+              if (_mode != _SwapRequestMode.learnFromPartner) ...[
+                if (_myTeachOptions.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedOffer,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'YOU OFFER *',
+                      prefixIcon: Icon(Icons.school_outlined),
+                    ),
+                    items: _myTeachOptions
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _selectedOffer = value);
+                    },
                   ),
-                  items: _myTeachOptions
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setState(() => _selectedOffer = value);
-                  },
-                )
-              else
-                const Text(
-                  'Add a teaching skill to your profile before sending a swap request.',
-                  style: TextStyle(color: AppColors.error, fontSize: 12.5),
-                ),
-              const SizedBox(height: 12),
-              if (_partnerTeachOptions.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedWant,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'YOU WANT *',
-                    prefixIcon: Icon(Icons.auto_awesome_outlined),
+                const SizedBox(height: 12),
+              ],
+              if (_mode != _SwapRequestMode.teachPartner) ...[
+                if (_partnerTeachOptions.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedWant,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'YOU WANT *',
+                      prefixIcon: Icon(Icons.auto_awesome_outlined),
+                    ),
+                    items: _partnerTeachOptions
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _selectedWant = value);
+                    },
                   ),
-                  items: _partnerTeachOptions
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setState(() => _selectedWant = value);
-                  },
-                )
-              else
-                const Text(
-                  'This partner has no teaching skills listed yet.',
-                  style: TextStyle(color: AppColors.error, fontSize: 12.5),
+                const SizedBox(height: 12),
+              ],
+              if (!_hasAnyValidMode)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'At least one participant needs a teaching skill listed before requesting a session.',
+                    style: TextStyle(color: AppColors.error, fontSize: 12.5),
+                  ),
                 ),
-              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _selectedDuration,
                 isExpanded: true,
@@ -353,14 +483,14 @@ class _SwapRequestDialogState extends State<_SwapRequestDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: (_myTeachOptions.isEmpty || _partnerTeachOptions.isEmpty)
+          onPressed: !_hasAnyValidMode
               ? null
               : () {
                   if (_formKey.currentState!.validate()) {
                     Navigator.of(context).pop(
                       SwapRequestDraft(
-                        skillYouOffer: _selectedOffer,
-                        skillYouWant: _selectedWant,
+                        skillYouOffer: offerValue,
+                        skillYouWant: wantValue,
                         sessionDuration: _selectedDuration,
                         exchangeType: _selectedExchangeType,
                         sessionMode: _selectedSessionMode,

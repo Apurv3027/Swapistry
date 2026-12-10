@@ -19,6 +19,8 @@ import '../modules/matches/views/matches_view.dart';
 import '../modules/intro/views/intro_view.dart';
 import '../modules/onboarding/bindings/onboarding_binding.dart';
 import '../modules/onboarding/views/onboarding_view.dart';
+import '../modules/sessions/bindings/sessions_binding.dart';
+import '../modules/sessions/views/sessions_view.dart';
 import '../modules/skills/bindings/skills_binding.dart';
 import '../modules/skills/views/skills_management_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
@@ -127,6 +129,13 @@ class AppPages {
       name: AppRoutes.swaps,
       page: () => const SwapsView(),
       binding: SwapsBinding(),
+      transition: Transition.cupertino,
+      duration: const Duration(milliseconds: 300),
+    ),
+    _buildPage(
+      name: AppRoutes.sessions,
+      page: () => const SessionsView(),
+      binding: SessionsBinding(),
       transition: Transition.cupertino,
       duration: const Duration(milliseconds: 300),
     ),

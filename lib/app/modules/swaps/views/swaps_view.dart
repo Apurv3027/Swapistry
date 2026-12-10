@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_snackbar.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/session_model.dart';
 import '../../../data/models/swap_model.dart';
+import '../../../data/repositories/session_repository.dart';
+import '../../../routes/app_routes.dart';
 import '../../../widgets/responsive_layout.dart';
 import '../../chat/controllers/chat_list_controller.dart';
+import '../../sessions/widgets/schedule_session_sheet.dart';
 import '../controllers/swaps_controller.dart';
 import '../widgets/swap_lifecycle_dialogs.dart';
 import '../widgets/swap_transaction_card.dart';
@@ -26,15 +32,69 @@ class SwapsView extends GetView<SwapsController> {
     );
   }
 
-  Future<void> _handleSchedule(BuildContext context, SwapModel swap) async {
-    final draft = await showScheduleSwapDialog(context, swap: swap);
-    if (draft == null) return;
-    await controller.scheduleSwap(
-      swap,
-      scheduledAt: draft.scheduledAt,
-      sessionMode: draft.sessionMode,
-      meetingNote: draft.meetingNote,
+  void _openScheduleChatWithDraft(SwapModel swap) {
+    final myUid = controller.myUid;
+    final chatList = Get.isRegistered<ChatListController>()
+        ? Get.find<ChatListController>()
+        : Get.put<ChatListController>(ChatListController());
+    chatList.openChatByUid(
+      partnerUid: swap.partnerUid(myUid),
+      fallbackName: swap.partnerName(myUid),
+      fallbackPhotoUrl: swap.partnerPhotoUrl(myUid),
+      initialDraft: swap.scheduleRequestDraftMessage(myUid),
     );
+  }
+
+  Future<void> _handleSchedule(BuildContext context, SwapModel swap) async {
+    final uid = controller.myUid;
+    if (!swap.canUserTeachInSwap(uid)) {
+      AppSnackbar.info(
+        'Teacher Schedules Session',
+        'Message ${swap.partnerName(uid)} to request or reschedule a session time.',
+      );
+      return;
+    }
+    final sessionRepo = Get.isRegistered<SessionRepository>()
+        ? Get.find<SessionRepository>()
+        : Get.put<SessionRepository>(SessionRepository(), permanent: false);
+
+    final result = await showScheduleSessionSheet(
+      context,
+      myUid: uid,
+      availableSwaps: [swap],
+      existingSessions: const [],
+      initialSwap: swap,
+      onOpenGoogleMeetCreator: () async {
+        final uri = Uri.parse(GoogleMeetHelper.newMeetUrl);
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      },
+    );
+    if (result == null) return;
+
+    try {
+      await sessionRepo.scheduleSession(
+        swap: result.swap,
+        actorUid: uid,
+        teacherUid: result.teacherUid,
+        learnerUid: result.learnerUid,
+        skillName: result.skillName,
+        durationMinutes: result.durationMinutes,
+        startTime: result.startTime,
+        mode: result.mode,
+        meetingLink: result.meetingLink,
+        locationNote: result.locationNote,
+        reminderMinutesBefore: result.reminderMinutesBefore,
+      );
+      AppSnackbar.success(
+        'Session Scheduled',
+        '${result.skillName} on ${SessionModel.formatFullDate(result.startTime)} · ${SessionModel.formatTime(result.startTime)}',
+      );
+    } catch (e) {
+      AppSnackbar.error(
+        'Schedule Failed',
+        e.toString().replaceFirst('Exception: ', ''),
+      );
+    }
   }
 
   Future<void> _handleComplete(BuildContext context, SwapModel swap) async {
@@ -90,8 +150,12 @@ class SwapsView extends GetView<SwapsController> {
 
   void _openDetails(BuildContext context, SwapModel swap) {
     final uid = controller.myUid;
-    final canScheduleOrStart =
-        swap.isConfirmedActive && (swap.isAccepted || swap.isScheduled);
+    final canScheduleOrStart = swap.isConfirmedActive &&
+        (swap.isAccepted || swap.isScheduled) &&
+        swap.canUserTeachInSwap(uid);
+    final canAskTeacherToSchedule = swap.isConfirmedActive &&
+        (swap.isAccepted || swap.isScheduled) &&
+        !swap.canUserTeachInSwap(uid);
     final canComplete = swap.isConfirmedActive && !swap.hasUserMarkedCompleted(uid);
 
     showSwapDetailsSheet(
@@ -99,6 +163,9 @@ class SwapsView extends GetView<SwapsController> {
       swap: swap,
       myUid: uid,
       onChat: () => _openChat(swap),
+      onRequestScheduleChat: canAskTeacherToSchedule
+          ? () => _openScheduleChatWithDraft(swap)
+          : null,
       onAccept:
           swap.isIncomingFor(uid) ? () => controller.acceptRequest(swap) : null,
       onReject:
@@ -216,6 +283,14 @@ class SwapsView extends GetView<SwapsController> {
                                   isSubmitting: controller.isSubmitting.value,
                                   onTapDetails: () => _openDetails(context, swap),
                                   onChat: () => _openChat(swap),
+                                  onRequestScheduleChat: swap.isConfirmedActive &&
+                                          (swap.isAccepted ||
+                                              swap.isScheduled) &&
+                                          !swap.canUserTeachInSwap(
+                                            controller.myUid,
+                                          )
+                                      ? () => _openScheduleChatWithDraft(swap)
+                                      : null,
                                   onAccept: swap.isIncomingFor(controller.myUid)
                                       ? () => controller.acceptRequest(swap)
                                       : null,
@@ -223,11 +298,19 @@ class SwapsView extends GetView<SwapsController> {
                                       ? () => _handleReject(context, swap)
                                       : null,
                                   onSchedule: swap.isConfirmedActive &&
-                                          (swap.isAccepted || swap.isScheduled)
+                                          (swap.isAccepted ||
+                                              swap.isScheduled) &&
+                                          swap.canUserTeachInSwap(
+                                            controller.myUid,
+                                          )
                                       ? () => _handleSchedule(context, swap)
                                       : null,
                                   onStart: swap.isConfirmedActive &&
-                                          (swap.isAccepted || swap.isScheduled)
+                                          (swap.isAccepted ||
+                                              swap.isScheduled) &&
+                                          swap.canUserTeachInSwap(
+                                            controller.myUid,
+                                          )
                                       ? () => controller.startSession(swap)
                                       : null,
                                   onComplete: swap.isConfirmedActive &&
@@ -316,6 +399,14 @@ class SwapsView extends GetView<SwapsController> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Session Calendar',
+                  onPressed: () => Get.toNamed(AppRoutes.sessions),
+                  icon: const Icon(
+                    Icons.calendar_month_rounded,
+                    color: AppColors.champagneGold,
                   ),
                 ),
                 IconButton(

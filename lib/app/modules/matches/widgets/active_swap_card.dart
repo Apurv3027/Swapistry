@@ -121,9 +121,11 @@ class ActiveSwapCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'You Teach',
-                        style: TextStyle(
+                      Text(
+                        swap.canUserTeachInSwap(myUid)
+                            ? 'You Teach'
+                            : 'Your Role',
+                        style: const TextStyle(
                           color: AppColors.mutedGrey,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -131,7 +133,7 @@ class ActiveSwapCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        swap.skillYouTeach(myUid),
+                        swap.displayTeachLabel(myUid),
                         style: const TextStyle(
                           color: AppColors.darkPlum,
                           fontSize: 13.5,
@@ -153,9 +155,11 @@ class ActiveSwapCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text(
-                        'You Learn',
-                        style: TextStyle(
+                      Text(
+                        swap.canUserLearnInSwap(myUid)
+                            ? 'You Learn'
+                            : 'Partner Role',
+                        style: const TextStyle(
                           color: AppColors.mutedGrey,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -163,7 +167,7 @@ class ActiveSwapCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        swap.skillYouLearn(myUid),
+                        swap.displayLearnLabel(myUid),
                         textAlign: TextAlign.end,
                         style: const TextStyle(
                           color: AppColors.darkPlum,
