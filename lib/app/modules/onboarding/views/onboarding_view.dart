@@ -66,17 +66,11 @@ class OnboardingView extends GetView<OnboardingController> {
   @override
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
-    final screenSize = MediaQuery.sizeOf(context);
-    final viewPadding = MediaQuery.paddingOf(context);
-    final screenWidth = screenSize.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalPad = ResponsiveBreakpoints.horizontalPadding(screenWidth);
     final isCompact = screenWidth < ResponsiveBreakpoints.compactPhone;
-    final stableMinBodyHeight =
-        (screenSize.height -
-                viewPadding.top -
-                viewPadding.bottom -
-                (isCompact ? 124 : 140))
-            .clamp(0.0, double.infinity);
+    final verticalTopPad = isCompact ? 16.0 : 24.0;
+    final verticalBottomPad = isCompact ? 16.0 : 22.0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -200,87 +194,97 @@ class OnboardingView extends GetView<OnboardingController> {
             Expanded(
               child: SafeArea(
                 top: false,
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    horizontalPad,
-                    isCompact ? 16 : 24,
-                    horizontalPad,
-                    isCompact ? 16 : 22,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: stableMinBodyHeight,
-                    ),
-                    child: ResponsiveCenter(
-                      maxWidth: 560,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Obx(() {
-                            switch (controller.currentStepKey) {
-                              case 'profile':
-                                return _buildProfileStep(
-                                  context,
-                                  isCompact: isCompact,
-                                  screenWidth: screenWidth,
-                                );
-                              case 'teach':
-                                return _buildSkillsStep(
-                                  context,
-                                  title: 'What Skills Can\nYou Teach?',
-                                  subtitle:
-                                      'Choose as many skills as you can share — learners will discover you by these.',
-                                  isTeaching: true,
-                                  selectedLevel:
-                                      controller.selectedTeachingLevel,
-                                  customController:
-                                      controller.customTeachingSkillController,
-                                  selectedSkills: controller.teachingSkills,
-                                  onToggle: controller.toggleTeachingSkill,
-                                  onAddCustom:
-                                      controller.addCustomTeachingSkill,
-                                  isSelected:
-                                      controller.isTeachingSkillSelected,
-                                  isCompact: isCompact,
-                                );
-                              default:
-                                return _buildSkillsStep(
-                                  context,
-                                  title: 'What Are Your\nLearning Goals?',
-                                  subtitle:
-                                      'Choose as many topics as you\'d like — we\'ll use this to personalize your matches.',
-                                  isTeaching: false,
-                                  selectedLevel:
-                                      controller.selectedLearningLevel,
-                                  customController:
-                                      controller.customLearningSkillController,
-                                  selectedSkills: controller.learningSkills,
-                                  onToggle: controller.toggleLearningSkill,
-                                  onAddCustom:
-                                      controller.addCustomLearningSkill,
-                                  isSelected:
-                                      controller.isLearningSkillSelected,
-                                  isCompact: isCompact,
-                                );
-                            }
-                          }),
-                          const SizedBox(height: 24),
-                          Obx(
-                            () => GradientActionButton(
-                              label: controller.isLastStep
-                                  ? 'Complete Setup'
-                                  : 'Next',
-                              isLoading: controller.isLoading.value,
-                              onPressed: controller.nextStep,
-                            ),
-                          ),
-                        ],
+                child: LayoutBuilder(
+                  builder: (context, bodyConstraints) {
+                    final minBodyHeight = (bodyConstraints.maxHeight -
+                            verticalTopPad -
+                            verticalBottomPad)
+                        .clamp(0.0, double.infinity);
+
+                    return SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPad,
+                        verticalTopPad,
+                        horizontalPad,
+                        verticalBottomPad,
                       ),
-                    ),
-                  ),
+                      child: ResponsiveCenter(
+                        maxWidth: 560,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: minBodyHeight,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Obx(() {
+                                switch (controller.currentStepKey) {
+                                  case 'profile':
+                                    return _buildProfileStep(
+                                      context,
+                                      isCompact: isCompact,
+                                      screenWidth: screenWidth,
+                                    );
+                                  case 'teach':
+                                    return _buildSkillsStep(
+                                      context,
+                                      title: 'What Skills Can\nYou Teach?',
+                                      subtitle:
+                                          'Choose as many skills as you can share — learners will discover you by these.',
+                                      isTeaching: true,
+                                      selectedLevel:
+                                          controller.selectedTeachingLevel,
+                                      customController: controller
+                                          .customTeachingSkillController,
+                                      selectedSkills: controller.teachingSkills,
+                                      onToggle: controller.toggleTeachingSkill,
+                                      onAddCustom:
+                                          controller.addCustomTeachingSkill,
+                                      isSelected:
+                                          controller.isTeachingSkillSelected,
+                                      isCompact: isCompact,
+                                    );
+                                  default:
+                                    return _buildSkillsStep(
+                                      context,
+                                      title: 'What Are Your\nLearning Goals?',
+                                      subtitle:
+                                          'Choose as many topics as you\'d like — we\'ll use this to personalize your matches.',
+                                      isTeaching: false,
+                                      selectedLevel:
+                                          controller.selectedLearningLevel,
+                                      customController: controller
+                                          .customLearningSkillController,
+                                      selectedSkills:
+                                          controller.learningSkills,
+                                      onToggle: controller.toggleLearningSkill,
+                                      onAddCustom:
+                                          controller.addCustomLearningSkill,
+                                      isSelected:
+                                          controller.isLearningSkillSelected,
+                                      isCompact: isCompact,
+                                    );
+                                }
+                              }),
+                              const SizedBox(height: 24),
+                              Obx(
+                                () => GradientActionButton(
+                                  label: controller.isLastStep
+                                      ? 'Complete Setup'
+                                      : 'Next',
+                                  isLoading: controller.isLoading.value,
+                                  onPressed: controller.nextStep,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

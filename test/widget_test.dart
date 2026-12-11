@@ -13,6 +13,7 @@ import 'package:swapistry/app/data/services/local_storage_service.dart';
 import 'package:swapistry/app/data/services/location_service.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_primary_button.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_scaffold.dart';
+import 'package:swapistry/app/modules/auth/widgets/auth_social_section.dart';
 import 'package:swapistry/app/modules/auth/widgets/auth_text_field.dart';
 import 'package:swapistry/app/modules/auth/widgets/google_sign_in_button.dart';
 import 'package:swapistry/app/data/models/chat_model.dart';
@@ -445,7 +446,16 @@ void main() {
 
     expect(find.text('Swapistry'), findsOneWidget);
     expect(find.text('Exchange Skills. Expand Horizons.'), findsOneWidget);
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/images/app_logo.png',
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
@@ -2725,6 +2735,253 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+
+      // 4. SplashView stays vertically centered (not pinned to top)
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: SplashView(),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final titleCenterY = tester.getCenter(find.text('Swapistry')).dy;
+      expect(titleCenterY, greaterThan(size.height * 0.3));
+      expect(titleCenterY, lessThan(size.height * 0.7));
+
+      // 5. IntroView fits viewport without vertical scroll and paginates cleanly across compact, landscape, and wide screens
+      Get.delete<IntroController>(force: true);
+      Get.put(IntroController());
+      await tester.pumpWidget(
+        const GetMaterialApp(
+          home: IntroView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('SHARE YOUR CRAFT'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(IntroView),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('SMART ROLE MATCHING'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('FAIR CREDIT ECONOMY'), findsOneWidget);
+    }
+  });
+
+  testWidgets('AuthScaffold login layout adapts cleanly to portrait and wide screens', (
+    tester,
+  ) async {
+    const loginSizes = <Size>[
+      Size(320, 568),
+      Size(390, 844),
+      Size(780, 360),
+      Size(1080, 800),
+    ];
+
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    tester.view.devicePixelRatio = 1.0;
+
+    for (final size in loginSizes) {
+      tester.view.physicalSize = size;
+      final emailCtrl = TextEditingController();
+      final passCtrl = TextEditingController();
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: const TextScaler.linear(1.2),
+            ),
+            child: AuthScaffold(
+              headerSubtitle: '',
+              headerTitle: 'Sign into your account',
+              cardSubtitle: 'New skill swaps personalized for you are waiting.',
+              footer: AuthFooterPrompt(
+                prompt: "Don't have an account? ",
+                actionText: 'Sign up',
+                onTap: () {},
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuthTextField(
+                    label: 'Email',
+                    hint: 'Enter your email',
+                    controller: emailCtrl,
+                  ),
+                  const SizedBox(height: 14),
+                  AuthTextField(
+                    label: 'Password',
+                    hint: 'Enter your password',
+                    controller: passCtrl,
+                    obscureText: true,
+                  ),
+                  const SizedBox(height: 20),
+                  AuthPrimaryButton(
+                    label: 'Sign in',
+                    isLoading: false,
+                    onPressed: () {},
+                  ),
+                  const SizedBox(height: 18),
+                  AuthSocialSection(
+                    googleLabel: 'Continue with Google',
+                    onGooglePressed: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Swapistry'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('Sign into your account'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('or'), findsOneWidget);
+      expect(find.byType(Divider), findsNWidgets(2));
+      expect(
+        (tester.getCenter(find.text('or')).dx - size.width / 2).abs(),
+        lessThan(2.0),
+      );
+      expect(find.text('Continue with Google'), findsOneWidget);
+
+      // Verify Register inner-screen header + back button + 4 fields
+      final nameCtrl = TextEditingController();
+      final confirmCtrl = TextEditingController();
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: const TextScaler.linear(1.2),
+            ),
+            child: AuthScaffold(
+              headerSubtitle: '',
+              headerTitle: 'Create your account',
+              cardSubtitle: 'Start swapping skills and booking sessions today.',
+              showBackButton: true,
+              footer: AuthFooterPrompt(
+                prompt: 'Already have an account? ',
+                actionText: 'Sign in',
+                onTap: () {},
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuthTextField(
+                    label: 'Full name',
+                    hint: 'Enter your full name',
+                    controller: nameCtrl,
+                  ),
+                  const SizedBox(height: 14),
+                  AuthTextField(
+                    label: 'Email',
+                    hint: 'Enter your email',
+                    controller: emailCtrl,
+                  ),
+                  const SizedBox(height: 14),
+                  AuthTextField(
+                    label: 'Password',
+                    hint: 'Enter your password',
+                    controller: passCtrl,
+                    obscureText: true,
+                  ),
+                  const SizedBox(height: 14),
+                  AuthTextField(
+                    label: 'Confirm password',
+                    hint: 'Re-type your password',
+                    controller: confirmCtrl,
+                    obscureText: true,
+                  ),
+                  const SizedBox(height: 22),
+                  AuthPrimaryButton(
+                    label: 'Create account',
+                    isLoading: false,
+                    onPressed: () {},
+                  ),
+                  const SizedBox(height: 22),
+                  AuthSocialSection(
+                    googleLabel: 'Continue with Google',
+                    onGooglePressed: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+      expect(find.text('Create your account'), findsOneWidget);
+      expect(find.text('Create account'), findsOneWidget);
+      expect(find.text('or'), findsOneWidget);
+
+      // Verify Forgot Password screen with overlapping emblem & reset CTA
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: const TextScaler.linear(1.2),
+            ),
+            child: AuthScaffold(
+              headerSubtitle: '',
+              headerTitle: 'Reset your password',
+              cardSubtitle: 'Enter the email address you used to register with.',
+              showBackButton: true,
+              footer: AuthFooterPrompt(
+                prompt: "Don't have an account? ",
+                actionText: 'Sign up',
+                onTap: () {},
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuthTextField(
+                    label: 'Email',
+                    hint: 'Enter your email',
+                    controller: emailCtrl,
+                  ),
+                  const SizedBox(height: 18),
+                  AuthPrimaryButton(
+                    label: 'Send reset link',
+                    isLoading: false,
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Reset your password'), findsOneWidget);
+      expect(find.text('Send reset link'), findsOneWidget);
+
+      nameCtrl.dispose();
+      confirmCtrl.dispose();
+      emailCtrl.dispose();
+      passCtrl.dispose();
     }
   });
 }

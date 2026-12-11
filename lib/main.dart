@@ -22,8 +22,9 @@ Future<void> main() async {
   const appCheckDebugToken = String.fromEnvironment(
     'SWAPISTRY_APP_CHECK_DEBUG_TOKEN',
   );
-  final resolvedDebugToken =
-      appCheckDebugToken.trim().isNotEmpty ? appCheckDebugToken.trim() : null;
+  final resolvedDebugToken = appCheckDebugToken.trim().isNotEmpty
+      ? appCheckDebugToken.trim()
+      : null;
 
   try {
     await FirebaseAppCheck.instance.activate(
